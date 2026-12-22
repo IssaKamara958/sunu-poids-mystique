@@ -567,6 +567,13 @@ export const NewAnalysisPage: React.FC<Props> = ({
                   <BookmarkCheck className="w-4 h-4" />
                   <span>{isSaving ? 'Enregistrement...' : 'Sauvegarder l’analyse'}</span>
                 </button>
+                {!currentRole.canCreateAnalysis && (
+                  <p className="text-[11px] leading-relaxed text-[#66736C] dark:text-[#98A9A0]">
+                    L’enregistrement dans l’historique officiel est réservé à l’espace privé de
+                    Seydina Fall. Pour obtenir une étude personnalisée validée, passez par la
+                    rubrique Souscriptions.
+                  </p>
+                )}
                 {saveMessage && (
                   <div className="flex items-center justify-between gap-2 text-xs text-[#166534] dark:text-[#4ADE80]">
                     <span className="inline-flex items-center gap-1.5">

@@ -68,19 +68,27 @@ export const DashboardPage: React.FC<Props> = ({
             <div className="pt-2 flex flex-wrap items-center gap-3">
               <button
                 type="button"
-                onClick={() => onNavigate('new-analysis')}
+                onClick={() => onNavigate('subscriptions')}
                 className="inline-flex items-center gap-2 rounded-lg bg-[#C9A23F] px-5 py-2.5 text-sm font-medium text-[#072417] hover:bg-[#DAB552] transition-colors cursor-pointer whitespace-nowrap"
               >
-                <Calculator className="w-4 h-4" />
-                <span>Nouvelle analyse</span>
+                <ArrowRight className="w-4 h-4" />
+                <span>Souscription personnelle ou couple</span>
               </button>
               <button
                 type="button"
-                onClick={() => onNavigate('abjad')}
+                onClick={() => onNavigate('new-analysis')}
                 className="inline-flex items-center gap-2 rounded-lg border border-[#C9A23F]/45 bg-[#0A4129] px-4 py-2.5 text-sm font-medium text-[#F3DF9E] hover:bg-[#0E5134] transition-colors cursor-pointer whitespace-nowrap"
               >
+                <Calculator className="w-4 h-4" />
+                <span>Calculateur Abjad</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('tracking')}
+                className="inline-flex items-center gap-2 rounded-lg border border-[#C9A23F]/30 bg-transparent px-4 py-2.5 text-sm font-medium text-[#E8DFC5] hover:bg-[#0E5134] transition-colors cursor-pointer whitespace-nowrap"
+              >
                 <ScrollText className="w-4 h-4" />
-                <span>Alphabet Abjad (28 lettres)</span>
+                <span>Suivre ma demande</span>
               </button>
             </div>
           </div>

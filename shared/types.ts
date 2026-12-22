@@ -12,6 +12,29 @@ export type ArticleStatus = 'BROUILLON' | 'EN_VALIDATION' | 'PUBLIE' | 'ARCHIVE'
 
 export type TranscriptionStatus = 'PROPOSEE' | 'SAISIE_DIRECTE' | 'VALIDEE';
 
+export type SubscriptionType = 'PERSONNELLE' | 'COUPLE';
+
+export type SexOption = 'HOMME' | 'FEMME' | 'NON_PRECISE';
+
+export type DossierStatus =
+  | 'NOUVELLE_INSCRIPTION'
+  | 'EN_ATTENTE_TRANSCRIPTION'
+  | 'TRANSCRIPTION_A_VALIDER'
+  | 'CALCUL_A_EFFECTUER'
+  | 'EN_COURS_VERIFICATION'
+  | 'RESULTAT_VALIDE'
+  | 'RESULTAT_PRET'
+  | 'RESULTAT_TRANSMIS'
+  | 'ARCHIVE';
+
+export type CompatibilityStatus =
+  | 'COMPATIBLE'
+  | 'COMPATIBLE_VIGILANCE'
+  | 'NON_COMPATIBLE'
+  | 'NON_CONFIGURE';
+
+export type PrivacyRequestType = 'ACCES' | 'RECTIFICATION' | 'SUPPRESSION';
+
 export interface RoleDefinition {
   code: UserRole;
   label: string;
@@ -104,6 +127,94 @@ export interface AbjadCalculationResult {
   formulaText: string;
 }
 
+export interface CompatibilityRule {
+  id: string;
+  elementA: ElementCode;
+  elementB: ElementCode;
+  status: CompatibilityStatus;
+  title: string;
+  interpretation: string;
+  genderNote?: string;
+  advantageWhenMale?: ElementCode;
+  version: string;
+  updatedAt: string;
+  active: boolean;
+}
+
+export interface CompatibilityEvaluation {
+  ruleId: string | null;
+  elementA: ElementCode;
+  elementB: ElementCode;
+  status: CompatibilityStatus;
+  label: string;
+  interpretation: string;
+  genderPrecision: string | null;
+  rulesVersion: string;
+  disclaimer: string;
+}
+
+export interface PersonProfile {
+  lastName: string;
+  firstName: string;
+  sex: SexOption;
+  whatsapp?: string;
+  email?: string;
+  country?: string;
+  city?: string;
+  pronunciationNote?: string;
+  proposedArabic: string;
+  arabicText: string;
+  transcriptionMethod: string;
+  transcriptionSource: 'dictionnaire' | 'phonetique' | 'manuelle';
+  transcriptionStatus: TranscriptionStatus;
+  validatedBy: string | null;
+  calculation: (AbjadCalculationResult & { element: ElementCorrespondence }) | null;
+}
+
+export interface SubscriptionDossier {
+  id: string;
+  type: SubscriptionType;
+  status: DossierStatus;
+  consentGiven: boolean;
+  accessCodeHash: string; // Stored strictly server-side (never returned in API responses)
+  person1: PersonProfile;
+  person2: PersonProfile | null;
+  compatibility: CompatibilityEvaluation | null;
+  abjadVersion: string;
+  compatibilityRulesVersion: string;
+  adminNotes: string;
+  resultValidatedBy: string | null;
+  resultValidatedAt: string | null;
+  transmittedAt: string | null;
+  transmissionChannel: 'WHATSAPP' | 'EMAIL' | 'ESPACE_PRIVE' | null;
+  createdAt: string;
+  updatedAt: string;
+  suspended: boolean;
+}
+
+/** Public-safe view of a dossier (never includes accessCodeHash) */
+export type PublicDossier = Omit<SubscriptionDossier, 'accessCodeHash'>;
+
+export interface PrivacyRequest {
+  id: string;
+  dossierId: string;
+  type: PrivacyRequestType;
+  message: string;
+  status: 'EN_ATTENTE' | 'TRAITEE';
+  createdAt: string;
+  resolvedAt: string | null;
+  adminNote: string;
+}
+
+export interface AdminCredentialState {
+  email: string;
+  name: string;
+  whatsapp: string;
+  address: string;
+  passwordHash: string | null; // scrypt salt:hash stored strictly server-side
+  updatedAt: string | null;
+}
+
 export interface AnalysisRecord {
   id: string;
   label: string;
@@ -167,7 +278,7 @@ export interface AuditLogEntry {
 
 export interface QualityTestCase {
   id: string;
-  category: 'Alphabet' | 'Maghrébin' | 'Calcul' | 'Normalisation' | 'Sécurité';
+  category: 'Alphabet' | 'Maghrébin' | 'Calcul' | 'Normalisation' | 'Compatibilité' | 'Sécurité';
   title: string;
   input: string;
   expected: string;
@@ -192,14 +303,34 @@ export interface DashboardMetrics {
   recentActivity: { date: string; count: number }[];
 }
 
+export interface AdminDashboardStats {
+  totalDossiers: number;
+  personalCount: number;
+  coupleCount: number;
+  pendingCount: number;
+  correctionNeededCount: number;
+  completedCount: number;
+  transmittedCount: number;
+  archivedCount: number;
+  openPrivacyRequests: number;
+  recentDossiers: PublicDossier[];
+  recentAudit: AuditLogEntry[];
+}
+
 export interface StoreSnapshot {
   schemaVersion: string;
   exportedAt: string;
   abjadVersions: AbjadVersion[];
   elements: ElementCorrespondence[];
+  compatibilityRules: CompatibilityRule[];
+  compatibilityRulesVersion: string;
+  subscriptions: SubscriptionDossier[];
+  privacyRequests: PrivacyRequest[];
+  adminAuth: AdminCredentialState;
   analyses: AnalysisRecord[];
   articles: KnowledgeArticle[];
   users: UserAccount[];
   auditLogs: AuditLogEntry[];
   nextAnalysisSeq: number;
+  nextDossierSeq: number;
 }

@@ -1,6 +1,8 @@
 import { calculateAbjad, MAGHREBI_LETTERS_V1 } from './abjadEngine.ts';
+import { INITIAL_COMPATIBILITY_RULES } from './compatibilityEngine.ts';
 import type {
   AbjadVersion,
+  AdminCredentialState,
   AnalysisRecord,
   AuditLogEntry,
   ElementCorrespondence,
@@ -10,6 +12,15 @@ import type {
   UserAccount,
   UserRole,
 } from './types.ts';
+
+export const ADMIN_PROFILE_DEFAULTS: AdminCredentialState = {
+  email: 'fallfatima001@gmail.com',
+  name: 'Seydina Fall',
+  whatsapp: '+221 77 028 23 52',
+  address: 'Casamance, Bindjona',
+  passwordHash: null, // Must be claimed via first-run form or overridden by ADMIN_PASSCODE env var
+  updatedAt: null,
+};
 
 export const ROLE_DEFINITIONS: Record<UserRole, RoleDefinition> = {
   SUPER_ADMIN: {
@@ -27,13 +38,14 @@ export const ROLE_DEFINITIONS: Record<UserRole, RoleDefinition> = {
   SEYDINA_EXPERT: {
     code: 'SEYDINA_EXPERT',
     label: 'Seydina / Expert',
-    description: 'Validation des règles Abjad, des transcriptions, des correspondances et des enseignements.',
+    description:
+      'Validation des règles Abjad, des transcriptions, des correspondances et des résultats.',
     canEditAbjad: true,
     canEditElements: true,
     canValidateTranscriptions: true,
     canManageLibrary: true,
     canViewAudit: true,
-    canManageBackups: false,
+    canManageBackups: true,
     canCreateAnalysis: true,
   },
   ADMIN: {
@@ -63,7 +75,7 @@ export const ROLE_DEFINITIONS: Record<UserRole, RoleDefinition> = {
   USER: {
     code: 'USER',
     label: 'Utilisateur',
-    description: 'Réalisation, sauvegarde et impression de ses propres analyses.',
+    description: 'Souscription personnelle ou couple et consultation de ses propres résultats validés.',
     canEditAbjad: false,
     canEditElements: false,
     canValidateTranscriptions: false,
@@ -93,17 +105,17 @@ export const INITIAL_ELEMENTS: ElementCorrespondence[] = [
     nameAr: 'التراب',
     remainder: 0,
     day: 'Samedi',
-    colors: ['Marron', 'Vert'],
+    colors: ['Marron', 'Noir'],
     charities: ['Riz', 'Mil', 'Pain'],
     zikrName: 'Ya Razzaq',
     zikrArabic: 'يَا رَزَّاقُ',
     zikrCount: 308,
     description:
-      'Correspondance associée au reste 0 de la division euclidienne du poids mystique par 4 dans le référentiel communiqué.',
-    referenceNote: 'Données issues du cahier des charges initial — à confirmer formellement par Seydina.',
-    validatedBy: 'Référentiel initial',
-    version: 'elements-v1',
-    updatedAt: '2026-12-21T09:00:00.000Z',
+      'Correspondance associée au reste 0 de la division euclidienne du poids mystique par 4 dans le référentiel transmis.',
+    referenceNote: 'Couleurs mises à jour selon l’extension (Marron / Noir).',
+    validatedBy: 'Seydina Fall / Référentiel initial',
+    version: 'elements-v2',
+    updatedAt: '2026-12-21T19:00:00.000Z',
     active: true,
   },
   {
@@ -118,11 +130,11 @@ export const INITIAL_ELEMENTS: ElementCorrespondence[] = [
     zikrArabic: 'يَا قَهَّارُ',
     zikrCount: 306,
     description:
-      'Correspondance associée au reste 1 de la division euclidienne du poids mystique par 4 dans le référentiel communiqué.',
-    referenceNote: 'Données issues du cahier des charges initial — à confirmer formellement par Seydina.',
-    validatedBy: 'Référentiel initial',
-    version: 'elements-v1',
-    updatedAt: '2026-12-21T09:00:00.000Z',
+      'Correspondance associée au reste 1 de la division euclidienne du poids mystique par 4 dans le référentiel transmis.',
+    referenceNote: 'Données issues du référentiel communiqué — paramétrable par Seydina Fall.',
+    validatedBy: 'Seydina Fall / Référentiel initial',
+    version: 'elements-v2',
+    updatedAt: '2026-12-21T19:00:00.000Z',
     active: true,
   },
   {
@@ -131,17 +143,17 @@ export const INITIAL_ELEMENTS: ElementCorrespondence[] = [
     nameAr: 'الهواء',
     remainder: 2,
     day: 'Mercredi',
-    colors: ['Jaune', 'Ciel'],
+    colors: ['Jaune', 'Ciel', 'Bleu'],
     charities: ['Parfum', 'Encens', 'Habits propres'],
     zikrName: 'Ya Alim',
     zikrArabic: 'يَا عَلِيمُ',
     zikrCount: 150,
     description:
-      'Correspondance associée au reste 2 de la division euclidienne du poids mystique par 4 dans le référentiel communiqué.',
-    referenceNote: 'Données issues du cahier des charges initial — à confirmer formellement par Seydina.',
-    validatedBy: 'Référentiel initial',
-    version: 'elements-v1',
-    updatedAt: '2026-12-21T09:00:00.000Z',
+      'Correspondance associée au reste 2 de la division euclidienne du poids mystique par 4 dans le référentiel transmis.',
+    referenceNote: 'Couleurs mises à jour selon l’extension (Jaune / Ciel / Bleu).',
+    validatedBy: 'Seydina Fall / Référentiel initial',
+    version: 'elements-v2',
+    updatedAt: '2026-12-21T19:00:00.000Z',
     active: true,
   },
   {
@@ -150,17 +162,17 @@ export const INITIAL_ELEMENTS: ElementCorrespondence[] = [
     nameAr: 'الماء',
     remainder: 3,
     day: 'Lundi',
-    colors: ['Blanc', 'Bleu'],
+    colors: ['Blanc', 'Vert'],
     charities: ['Eau', 'Lait', 'Sucre blanc'],
     zikrName: 'Ya Latif',
     zikrArabic: 'يَا لَطِيفُ',
     zikrCount: 129,
     description:
-      'Correspondance associée au reste 3 de la division euclidienne du poids mystique par 4 dans le référentiel communiqué.',
-    referenceNote: 'Données issues du cahier des charges initial — à confirmer formellement par Seydina.',
-    validatedBy: 'Référentiel initial',
-    version: 'elements-v1',
-    updatedAt: '2026-12-21T09:00:00.000Z',
+      'Correspondance associée au reste 3 de la division euclidienne du poids mystique par 4 dans le référentiel transmis.',
+    referenceNote: 'Couleurs mises à jour selon l’extension (Blanc / Vert).',
+    validatedBy: 'Seydina Fall / Référentiel initial',
+    version: 'elements-v2',
+    updatedAt: '2026-12-21T19:00:00.000Z',
     active: true,
   },
 ];
@@ -181,42 +193,10 @@ export const INITIAL_USERS: UserAccount[] = [
   {
     id: 'USR-001',
     name: 'Seydina Fall',
-    email: 'seydina@sunupoids.local',
+    email: 'fallfatima001@gmail.com',
     role: 'SEYDINA_EXPERT',
     active: true,
-    lastLogin: '2026-12-21T16:40:00.000Z',
-  },
-  {
-    id: 'USR-002',
-    name: 'Issa Kamara',
-    email: 'admin@sunupoids.local',
-    role: 'SUPER_ADMIN',
-    active: true,
-    lastLogin: '2026-12-21T17:15:00.000Z',
-  },
-  {
-    id: 'USR-003',
-    name: 'Aïssatou Diop',
-    email: 'recherche@sunupoids.local',
-    role: 'RESEARCHER',
-    active: true,
-    lastLogin: '2026-12-20T14:20:00.000Z',
-  },
-  {
-    id: 'USR-004',
-    name: 'Moussa Ndiaye',
-    email: 'utilisateur@sunupoids.local',
-    role: 'USER',
-    active: true,
-    lastLogin: '2026-12-19T10:05:00.000Z',
-  },
-  {
-    id: 'USR-005',
-    name: 'Invité Lecteur',
-    email: 'lecteur@sunupoids.local',
-    role: 'READER',
-    active: true,
-    lastLogin: '2026-12-18T11:30:00.000Z',
+    lastLogin: '2026-12-21T19:00:00.000Z',
   },
 ];
 
@@ -247,8 +227,8 @@ function makeSeedAnalysis(
     remainder: calc.remainder,
     element: elem,
     abjadVersion: 'maghrebi-v1',
-    createdBy: 'Issa Kamara',
-    createdByRole: 'SUPER_ADMIN',
+    createdBy: 'Référentiel initial',
+    createdByRole: 'SEYDINA_EXPERT',
     createdAt,
     updatedAt: createdAt,
     archived: false,
@@ -310,14 +290,14 @@ export const INITIAL_ARTICLES: KnowledgeArticle[] = [
     author: 'Seydina Fall',
     status: 'PUBLIE',
     summary:
-      'Vue d’ensemble du parcours complet : transcription arabe vérifiée, calcul numérique maghrébin, division par quatre et lecture documentaire.',
+      'Parcours complet : souscription personnelle ou en couple, transcription arabe validée, calcul numérique maghrébin et compatibilité.',
     content:
-      'Sunu Poids Mystique centralise et documente de façon transparente la méthode traditionnelle enseignée par Seydina Fall.\n\nChaque analyse suit un protocole strict et reproductible :\n1. Conservation du nom original saisi.\n2. Vérification explicite de la transcription arabe et de ses éventuelles variantes.\n3. Normalisation documentée (sans suppression silencieuse).\n4. Décompte des valeurs selon le référentiel Abjad maghrébin versionné.\n5. Division euclidienne S = 4Q + R afin d’identifier le reste (0, 1, 2 ou 3) et l’élément correspondant.\n\nLes correspondances affichées (jour, couleurs, aumône, Zikr) relèvent d’un référentiel traditionnel paramétrable et ne sont jamais présentées comme des conclusions scientifiques.',
+      'Sunu Poids Mystique centralise et documente de façon transparente la méthode traditionnelle enseignée par Seydina Fall.\n\nChaque analyse suit un protocole strict et reproductible :\n1. Conservation du nom et du prénom dans leur orthographe originale.\n2. Proposition de translittération arabe puis vérification/validation par Seydina Fall.\n3. Normalisation documentée (sans suppression silencieuse).\n4. Décompte des valeurs selon le référentiel Abjad maghrébin versionné.\n5. Division euclidienne PM = 4Q + R afin d’identifier le reste (0, 1, 2 ou 3) et l’élément correspondant.\n\nLes correspondances affichées (jour, couleurs, aumône, Zikr, compatibilité) relèvent d’un référentiel traditionnel paramétrable et ne sont jamais présentées comme des conclusions scientifiques.',
     arabicExcerpt: 'بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ',
-    references: ['Cahier des charges Sunu Poids Mystique — Section 1 & 8'],
-    version: '1.0',
+    references: ['Cahier des charges Sunu Poids Mystique — Extension fonctionnelle'],
+    version: '1.1',
     publishedAt: '2026-12-21T08:30:00.000Z',
-    updatedAt: '2026-12-21T08:30:00.000Z',
+    updatedAt: '2026-12-21T19:00:00.000Z',
   },
   {
     id: 'DOC-002',
@@ -326,61 +306,45 @@ export const INITIAL_ARTICLES: KnowledgeArticle[] = [
     author: 'Référentiel méthodologique',
     status: 'PUBLIE',
     summary:
-      'Comprendre les différences exactes entre le classement maghrébin actif et le classement machriqi (oriental) pour éviter toute erreur de calcul.',
+      'Comprendre les différences exactes entre le classement maghrébin actif et le classement machriqi (oriental).',
     content:
-      'Le moteur de calcul principal est verrouillé sur le système Abjad maghrébin (Hisab al-Jummal maghrébin), utilisé traditionnellement en Afrique de l’Ouest et au Maghreb.\n\nSix lettres portent des valeurs différentes du système machriqi :\n• ص (Sad) : 60 en maghrébin (90 en machriqi)\n• ض (Dad) : 90 en maghrébin (800 en machriqi)\n• س (Sin) : 300 en maghrébin (60 en machriqi)\n• ظ (Za) : 800 en maghrébin (900 en machriqi)\n• غ (Ghayn) : 900 en maghrébin (1 000 en machriqi)\n• ش (Shin) : 1 000 en maghrébin (300 en machriqi)\n\nCorrection de référence intégrée : pour le mot شمس (Shams), la somme maghrébine est 1 000 (ش) + 40 (م) + 300 (س) = 1 340, soit un reste de 0 (Terre), et non 1 350.',
+      'Le moteur de calcul principal est verrouillé sur le système Abjad maghrébin :\n• ص (Sad) : 60 (90 en machriqi)\n• ض (Dad) : 90 (800 en machriqi)\n• س (Sin) : 300 (60 en machriqi)\n• ظ (Za) : 800 (900 en machriqi)\n• غ (Ghayn) : 900 (1 000 en machriqi)\n• ش (Shin) : 1 000 (300 en machriqi)\n\nCorrection de référence : شمس (Shams) = 1 000 + 40 + 300 = 1 340 (reste 0, Terre), et non 1 350.',
     arabicExcerpt: 'ص · ض · س · ظ · غ · ش',
-    references: ['Module 02 — Bibliothèque Abjad maghrébin', 'Vérification arithmétique شمس = 1 340'],
+    references: ['Module 02 — Bibliothèque Abjad maghrébin'],
     version: '1.1',
     publishedAt: '2026-12-21T09:00:00.000Z',
     updatedAt: '2026-12-21T11:45:00.000Z',
   },
   {
     id: 'DOC-003',
-    title: 'Règles de transcription et de normalisation arabe',
-    category: 'Transcription',
-    author: 'Équipe technique & méthodologique',
+    title: 'Règles de compatibilité des couples',
+    category: 'Quatre éléments',
+    author: 'Seydina Fall',
     status: 'PUBLIE',
     summary:
-      'Traitement documenté de la hamza, des variantes d’alif, du ta marbuta, de l’alif maqsura et des voyelles brèves (tashkil).',
+      'Grille centralisée des associations : Compatible, Compatible avec forte vigilance (Feu + Feu), Non compatible (Feu + Eau) et Non configuré.',
     content:
-      'Un prénom français ou wolof peut admettre plusieurs transcriptions arabes. L’application conserve toujours la graphie originale et détaille les transformations appliquées :\n\n• Variantes d’alif (أ، إ، آ، ٱ) → ا (valeur 1).\n• Ta marbuta (ة) → ت (valeur 400) selon la règle active par défaut.\n• Alif maqsura (ى) → ي (valeur 10).\n• Ligatures lam-alif (ﻻ) → ل + ا (30 + 1).\n• Voyelles et signes diacritiques (tashkil) : retirés avec trace explicite.\n• Caractères non arabes ou inconnus : rejetés immédiatement avec message d’erreur clair.\n\nAucune lettre inconnue n’est ignorée silencieusement.',
-    arabicExcerpt: 'أ إ آ ٱ → ا  |  ة → ت  |  ى → ي',
-    references: ['Module 03 — Transcription des noms en arabe'],
+      'Les associations de couple sont évaluées de façon symétrique à partir des éléments calculés :\n• Compatible : Terre + Eau (plus avantageuse si l’homme est Terre), Terre + Feu, Terre + Air, Terre + Terre, Eau + Air, Eau + Eau, Air + Air.\n• Compatible avec forte vigilance : Feu + Feu (catégorie unique prioritaire).\n• Non compatible : Feu + Eau.\n• Non configuré : toute association non encore définie explicitement par Seydina Fall (ex. Feu + Air).\n\nLe sexe n’est jamais déduit du prénom.',
+    arabicExcerpt: 'التراب · النار · الهواء · الماء',
+    references: ['Extension fonctionnelle — Section 3'],
     version: '1.0',
-    publishedAt: '2026-12-20T14:00:00.000Z',
-    updatedAt: '2026-12-20T14:00:00.000Z',
+    publishedAt: '2026-12-21T19:00:00.000Z',
+    updatedAt: '2026-12-21T19:00:00.000Z',
   },
   {
     id: 'DOC-004',
-    title: 'Correspondances traditionnelles des quatre éléments',
-    category: 'Quatre éléments',
-    author: 'Seydina Fall',
-    status: 'EN_VALIDATION',
-    summary:
-      'Structure des fiches Terre (0), Feu (1), Air (2) et Eau (3) : jours, couleurs, formules de Zikr et aumônes communiquées.',
-    content:
-      'Après la division euclidienne du total S par 4 (S = 4Q + R), le reste R détermine l’élément :\n• Reste 0 — Terre : Samedi · Marron, Vert · Ya Razzaq (308) · Riz, mil, pain.\n• Reste 1 — Feu : Mardi · Rouge · Ya Qahhar (306) · Viande rouge, 7 colas rouges.\n• Reste 2 — Air : Mercredi · Jaune, Ciel · Ya Alim (150) · Parfum, encens, habits propres.\n• Reste 3 — Eau : Lundi · Blanc, Bleu · Ya Latif (129) · Eau, lait, sucre blanc.\n\nStatut : en attente de confirmation définitive ligne par ligne par Seydina Fall avant mise en production.',
-    arabicExcerpt: 'التراب (٠) · النار (١) · الهواء (٢) · الماء (٣)',
-    references: ['Module 05 — Gestion des quatre éléments'],
-    version: '1.0',
-    publishedAt: '2026-12-19T12:00:00.000Z',
-    updatedAt: '2026-12-21T09:00:00.000Z',
-  },
-  {
-    id: 'DOC-005',
-    title: 'Gouvernance, confidentialité et précautions éthiques',
+    title: 'Confidentialité et contrôle des données personnelles',
     category: 'Gouvernance',
     author: 'Direction du projet',
     status: 'PUBLIE',
     summary:
-      'Cadre d’usage responsable, consentement pour les enseignements, absence de promesses surnaturelles et traçabilité.',
+      'Accès strictement cloisonné par dossier, validation exclusive par Seydina Fall et droits d’accès, rectification et suppression.',
     content:
-      'Les principes fondateurs encadrant l’utilisation de Sunu Poids Mystique sont :\n\n1. Consentement explicite pour l’enregistrement et la publication des enseignements de Seydina.\n2. Immutabilité des analyses historiques : une mise à jour du référentiel crée une nouvelle version sans altérer silencieusement les calculs déjà enregistrés.\n3. Présentation des Zikr et aumônes comme des correspondances communiquées dans le cadre de cette méthode, et non comme des obligations religieuses universelles ou des résultats scientifiques.\n4. Aucune promesse de résultat surnaturel, médical, financier ou personnel.\n5. Traçabilité intégrale des modifications sensibles dans le journal d’audit.',
-    references: ['Section 26 — Gouvernance et précautions importantes'],
+      'Chaque souscription génère un numéro de dossier unique et un code secret confidentiel (stocké de manière chiffrée/hachée côté serveur).\n\n1. Aucun utilisateur ne peut consulter les données ou résultats d’une autre personne.\n2. L’espace d’administration est réservé exclusivement à Seydina Fall (fallfatima001@gmail.com).\n3. Les résultats ne sont visibles par le souscripteur qu’après validation explicite par Seydina Fall.\n4. Les utilisateurs peuvent soumettre une demande d’accès, de rectification ou de suppression depuis leur suivi.',
+    references: ['Extension fonctionnelle — Section 5'],
     version: '1.0',
-    publishedAt: '2026-12-18T10:00:00.000Z',
-    updatedAt: '2026-12-18T10:00:00.000Z',
+    publishedAt: '2026-12-21T19:00:00.000Z',
+    updatedAt: '2026-12-21T19:00:00.000Z',
   },
 ];
 
@@ -389,7 +353,7 @@ export const INITIAL_AUDIT_LOGS: AuditLogEntry[] = [
     id: 'AUD-0001',
     timestamp: '2026-12-21T08:00:00.000Z',
     actorName: 'Système',
-    actorRole: 'SUPER_ADMIN',
+    actorRole: 'SEYDINA_EXPERT',
     action: 'INITIALISATION_REFERENTIEL',
     module: 'Alphabet Abjad',
     oldValue: '—',
@@ -400,8 +364,8 @@ export const INITIAL_AUDIT_LOGS: AuditLogEntry[] = [
   {
     id: 'AUD-0002',
     timestamp: '2026-12-21T11:45:00.000Z',
-    actorName: 'Issa Kamara',
-    actorRole: 'SUPER_ADMIN',
+    actorName: 'Système',
+    actorRole: 'SEYDINA_EXPERT',
     action: 'CORRECTION_TEST_REFERENCE',
     module: 'Qualité & Tests',
     oldValue: 'شمس = 1350 (reste 2)',
@@ -413,14 +377,20 @@ export const INITIAL_AUDIT_LOGS: AuditLogEntry[] = [
 
 export function createInitialStore(): StoreSnapshot {
   return {
-    schemaVersion: '1.0.0',
+    schemaVersion: '2.0.0',
     exportedAt: new Date().toISOString(),
     abjadVersions: INITIAL_ABJAD_VERSIONS,
     elements: INITIAL_ELEMENTS,
+    compatibilityRules: INITIAL_COMPATIBILITY_RULES,
+    compatibilityRulesVersion: 'compat-v1',
+    subscriptions: [],
+    privacyRequests: [],
+    adminAuth: { ...ADMIN_PROFILE_DEFAULTS },
     analyses: INITIAL_ANALYSES,
     articles: INITIAL_ARTICLES,
     users: INITIAL_USERS,
     auditLogs: INITIAL_AUDIT_LOGS,
     nextAnalysisSeq: 6,
+    nextDossierSeq: 1,
   };
 }

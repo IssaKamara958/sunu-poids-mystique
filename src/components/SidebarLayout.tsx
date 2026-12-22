@@ -4,11 +4,14 @@ import {
   Calculator,
   Compass,
   FileText,
+  HeartHandshake,
   History,
+  KeyRound,
   LayoutDashboard,
   Menu,
   Moon,
   Plus,
+  Scale,
   ScrollText,
   ShieldCheck,
   Sun,
@@ -19,22 +22,41 @@ import { PWAInstallButton } from './PWAInstallButton.tsx';
 import type { RoleDefinition } from '../../shared/types.ts';
 
 export type NavRoute =
+  | 'subscriptions'
+  | 'tracking'
   | 'dashboard'
   | 'new-analysis'
   | 'history'
   | 'abjad'
   | 'elements'
+  | 'compatibility'
   | 'library'
   | 'documents'
   | 'admin';
+
+type NavGroup = 'Souscriptions' | 'Travail' | 'Référentiels' | 'Gouvernance';
 
 export const NAV_ITEMS: {
   id: NavRoute;
   label: string;
   breadcrumb: string;
   icon: React.FC<{ className?: string }>;
-  group: 'Travail' | 'Référentiels' | 'Gouvernance';
+  group: NavGroup;
 }[] = [
+  {
+    id: 'subscriptions',
+    label: 'Souscriptions',
+    breadcrumb: 'Personnelle & couple',
+    icon: HeartHandshake,
+    group: 'Souscriptions',
+  },
+  {
+    id: 'tracking',
+    label: 'Suivi dossier',
+    breadcrumb: 'Espace confidentiel',
+    icon: KeyRound,
+    group: 'Souscriptions',
+  },
   {
     id: 'dashboard',
     label: 'Tableau de bord',
@@ -71,6 +93,13 @@ export const NAV_ITEMS: {
     group: 'Référentiels',
   },
   {
+    id: 'compatibility',
+    label: 'Compatibilité',
+    breadcrumb: 'Grille des couples',
+    icon: Scale,
+    group: 'Référentiels',
+  },
+  {
     id: 'library',
     label: 'Bibliothèque',
     breadcrumb: 'Enseignements',
@@ -86,8 +115,8 @@ export const NAV_ITEMS: {
   },
   {
     id: 'admin',
-    label: 'Administration',
-    breadcrumb: 'Rôles, tests & audit',
+    label: 'Espace Seydina',
+    breadcrumb: 'Administration privée',
     icon: ShieldCheck,
     group: 'Gouvernance',
   },
@@ -102,6 +131,7 @@ interface Props {
   setMobileOpen: (open: boolean) => void;
   currentUserName: string;
   currentRole: RoleDefinition;
+  isAdminAuthenticated?: boolean;
   children: React.ReactNode;
 }
 
@@ -114,10 +144,12 @@ export const SidebarLayout: React.FC<Props> = ({
   setMobileOpen,
   currentUserName,
   currentRole,
+  isAdminAuthenticated = false,
   children,
 }) => {
   const currentNav = NAV_ITEMS.find((n) => n.id === activeRoute) || NAV_ITEMS[0];
-  const groups: ('Travail' | 'Référentiels' | 'Gouvernance')[] = [
+  const groups: NavGroup[] = [
+    'Souscriptions',
     'Travail',
     'Référentiels',
     'Gouvernance',
@@ -193,8 +225,12 @@ export const SidebarLayout: React.FC<Props> = ({
           onClick={() => handleNavClick('admin')}
           className="w-full text-left rounded-lg px-3 py-2.5 hover:bg-[#0D3825] transition-colors cursor-pointer"
         >
-          <div className="text-xs font-medium text-[#F0EDE4] truncate">{currentUserName}</div>
-          <div className="text-[11px] text-[#B7C7BE] truncate">{currentRole.label}</div>
+          <div className="text-xs font-medium text-[#F0EDE4] truncate">
+            {isAdminAuthenticated ? currentUserName : 'Espace public'}
+          </div>
+          <div className="text-[11px] text-[#B7C7BE] truncate">
+            {isAdminAuthenticated ? 'Session privée active' : 'Accès privé Seydina Fall'}
+          </div>
         </button>
       </div>
     </div>
@@ -266,15 +302,26 @@ export const SidebarLayout: React.FC<Props> = ({
             >
               {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
-            {activeRoute !== 'new-analysis' && (
+            {activeRoute !== 'subscriptions' && (
               <button
                 type="button"
-                onClick={() => onNavigate('new-analysis')}
+                onClick={() => onNavigate('subscriptions')}
                 className="inline-flex items-center gap-2 rounded-lg bg-[#073521] dark:bg-[#C9A23F] px-3.5 py-2 text-xs font-medium text-[#F8F5EE] dark:text-[#072417] hover:bg-[#0B4B2F] dark:hover:bg-[#D9B44E] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Nouvelle analyse</span>
-                <span className="sm:hidden">Calcul</span>
+                <span className="hidden sm:inline">Souscrire</span>
+                <span className="sm:hidden">Demande</span>
+              </button>
+            )}
+            {activeRoute === 'subscriptions' && (
+              <button
+                type="button"
+                onClick={() => onNavigate('tracking')}
+                className="inline-flex items-center gap-2 rounded-lg bg-[#073521] dark:bg-[#C9A23F] px-3.5 py-2 text-xs font-medium text-[#F8F5EE] dark:text-[#072417] hover:bg-[#0B4B2F] dark:hover:bg-[#D9B44E] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Suivre ma demande</span>
+                <span className="sm:hidden">Suivi</span>
               </button>
             )}
           </div>

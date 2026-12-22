@@ -1,16 +1,23 @@
 import type {
   AbjadCalculationResult,
   AbjadVersion,
+  AdminDashboardStats,
   AnalysisRecord,
   AuditLogEntry,
+  CompatibilityRule,
   DashboardMetrics,
+  DossierStatus,
   ElementCode,
   ElementCorrespondence,
   KnowledgeArticle,
+  PrivacyRequest,
+  PrivacyRequestType,
+  PublicDossier,
   QualityTestCase,
   RoleDefinition,
+  SexOption,
   StoreSnapshot,
-  UserAccount,
+  SubscriptionType,
   UserRole,
 } from '../../shared/types.ts';
 import type { NormalizationOptions, TranscriptionProposal } from '../../shared/abjadEngine.ts';
@@ -18,14 +25,17 @@ import type { NormalizationOptions, TranscriptionProposal } from '../../shared/a
 export interface ActiveSession {
   userName: string;
   role: UserRole;
+  adminToken?: string | null;
 }
 
 function makeHeaders(session: ActiveSession): HeadersInit {
-  return {
+  const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    'x-spm-role': session.role,
-    'x-spm-user': encodeURIComponent(session.userName),
   };
+  if (session.adminToken) {
+    headers.Authorization = `Bearer ${session.adminToken}`;
+  }
+  return headers;
 }
 
 async function handleResponse<T>(res: Response): Promise<T> {
@@ -42,10 +52,288 @@ async function handleResponse<T>(res: Response): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+export interface SubscriptionPayloadPerson {
+  lastName: string;
+  firstName: string;
+  sex: SexOption;
+  whatsapp?: string;
+  email?: string;
+  country?: string;
+  city?: string;
+  pronunciationNote?: string;
+  arabicText?: string;
+}
+
 export const api = {
+  // --- Auth Status & Login (Seydina Fall) ---
+  async getAdminAuthStatus(token?: string | null) {
+    const res = await fetch('/api/v1/admin/auth/status', {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    return handleResponse<{
+      configured: boolean;
+      envManaged: boolean;
+      authenticated: boolean;
+      adminName: string;
+      adminEmail: string;
+      whatsapp: string;
+      address: string;
+      sessionIdleMinutes: number;
+    }>(res);
+  },
+
+  async claimAdminPassword(payload: {
+    email: string;
+    password: string;
+    confirmPassword: string;
+  }) {
+    const res = await fetch('/api/v1/admin/auth/claim', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<{
+      token: string;
+      admin: { name: string; email: string; whatsapp: string; address: string };
+    }>(res);
+  },
+
+  async loginAdmin(payload: { email: string; password: string }) {
+    const res = await fetch('/api/v1/admin/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<{
+      token: string;
+      admin: { name: string; email: string; whatsapp: string; address: string };
+    }>(res);
+  },
+
+  async logoutAdmin(token: string) {
+    const res = await fetch('/api/v1/admin/auth/logout', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return handleResponse<{ ok: boolean }>(res);
+  },
+
+  async changeAdminPassword(
+    token: string,
+    payload: { currentPassword: string; newPassword: string }
+  ) {
+    const res = await fetch('/api/v1/admin/auth/change-password', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<{ updated: boolean }>(res);
+  },
+
+  // --- Public Subscriptions & Confidential Lookup ---
+  async submitSubscription(payload: {
+    type: SubscriptionType;
+    consentGiven: boolean;
+    person1: SubscriptionPayloadPerson;
+    person2?: SubscriptionPayloadPerson | null;
+  }) {
+    const res = await fetch('/api/v1/subscriptions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<{
+      dossierId: string;
+      accessCode: string;
+      type: SubscriptionType;
+      status: DossierStatus;
+      proposedArabic1: string;
+      proposedArabic2: string | null;
+      createdAt: string;
+      message: string;
+    }>(res);
+  },
+
+  async lookupDossier(dossierId: string, accessCode: string) {
+    const res = await fetch('/api/v1/subscriptions/lookup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dossierId, accessCode }),
+    });
+    return handleResponse<{ dossier: PublicDossier }>(res);
+  },
+
+  async submitPrivacyRequest(payload: {
+    dossierId: string;
+    accessCode: string;
+    type: PrivacyRequestType;
+    message: string;
+  }) {
+    const res = await fetch('/api/v1/subscriptions/privacy-request', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<{ request: PrivacyRequest }>(res);
+  },
+
+  // --- Public Compatibility Rules ---
+  async getPublicCompatibilityRules() {
+    const res = await fetch('/api/v1/compatibility/rules');
+    return handleResponse<{ version: string; rules: CompatibilityRule[] }>(res);
+  },
+
+  // --- Admin Dossiers & Control Center ---
+  async getAdminDashboard(token: string) {
+    const res = await fetch('/api/v1/admin/dashboard', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return handleResponse<AdminDashboardStats>(res);
+  },
+
+  async getAdminDossiers(token: string) {
+    const res = await fetch('/api/v1/admin/dossiers', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return handleResponse<{ dossiers: PublicDossier[] }>(res);
+  },
+
+  async updateDossierTranscription(
+    token: string,
+    id: string,
+    payload: { person1Arabic?: string; person2Arabic?: string; validate: boolean }
+  ) {
+    const res = await fetch(`/api/v1/admin/dossiers/${encodeURIComponent(id)}/transcription`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<{ dossier: PublicDossier }>(res);
+  },
+
+  async calculateDossierPM(token: string, id: string) {
+    const res = await fetch(`/api/v1/admin/dossiers/${encodeURIComponent(id)}/calculate`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    return handleResponse<{ dossier: PublicDossier }>(res);
+  },
+
+  async updateDossierStatus(
+    token: string,
+    id: string,
+    payload: {
+      status?: DossierStatus;
+      adminNotes?: string;
+      suspended?: boolean;
+      transmissionChannel?: 'WHATSAPP' | 'EMAIL' | 'ESPACE_PRIVE';
+      reason?: string;
+    }
+  ) {
+    const res = await fetch(`/api/v1/admin/dossiers/${encodeURIComponent(id)}/status`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<{ dossier: PublicDossier }>(res);
+  },
+
+  async getWhatsAppDraft(token: string, id: string, target: 'person1' | 'person2' = 'person1') {
+    const res = await fetch(`/api/v1/admin/dossiers/${encodeURIComponent(id)}/whatsapp-draft`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ target }),
+    });
+    return handleResponse<{
+      message: string;
+      phone: string;
+      waUrl: string;
+      mailtoUrl: string;
+      note: string;
+    }>(res);
+  },
+
+  async deleteDossier(token: string, id: string, reason: string) {
+    const res = await fetch(`/api/v1/admin/dossiers/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ reason }),
+    });
+    return handleResponse<{ deleted: boolean; id: string }>(res);
+  },
+
+  async getAdminCompatibility(token: string) {
+    const res = await fetch('/api/v1/admin/compatibility', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return handleResponse<{ version: string; rules: CompatibilityRule[] }>(res);
+  },
+
+  async updateCompatibilityRule(
+    token: string,
+    id: string,
+    payload: { status: string; interpretation: string; genderNote?: string; reason: string }
+  ) {
+    const res = await fetch(`/api/v1/admin/compatibility/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<{
+      version: string;
+      rule: CompatibilityRule;
+      rules: CompatibilityRule[];
+    }>(res);
+  },
+
+  async getPrivacyRequests(token: string) {
+    const res = await fetch('/api/v1/admin/privacy-requests', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return handleResponse<{ requests: PrivacyRequest[] }>(res);
+  },
+
+  async updatePrivacyRequest(
+    token: string,
+    id: string,
+    payload: { status: 'EN_ATTENTE' | 'TRAITEE'; adminNote: string }
+  ) {
+    const res = await fetch(`/api/v1/admin/privacy-requests/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<{ request: PrivacyRequest }>(res);
+  },
+
+  // --- Existing Reference & Pedagogical API ---
   async getRoles(session: ActiveSession) {
     const res = await fetch('/api/v1/roles', { headers: makeHeaders(session) });
-    return handleResponse<{ roles: RoleDefinition[]; users: UserAccount[] }>(res);
+    return handleResponse<{ roles: RoleDefinition[] }>(res);
   },
 
   async getDashboard(session: ActiveSession) {
@@ -231,6 +519,7 @@ export const api = {
     const res = await fetch('/api/v1/tests', { headers: makeHeaders(session) });
     return handleResponse<{
       activeVersion: string;
+      compatibilityVersion: string;
       executedAt: string;
       passedCount: number;
       totalCount: number;

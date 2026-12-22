@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ROLE_DEFINITIONS } from '../shared/seedData.ts';
 import type {
   AbjadVersion,
@@ -7,22 +7,24 @@ import type {
   ElementCorrespondence,
   KnowledgeArticle,
   RoleDefinition,
-  UserAccount,
 } from '../shared/types.ts';
 import { api, type ActiveSession } from './services/api.ts';
 import { SidebarLayout, type NavRoute } from './components/SidebarLayout.tsx';
 import { OfflineIndicator } from './components/PWAInstallButton.tsx';
+import { SubscriptionsPage } from './pages/SubscriptionsPage.tsx';
+import { TrackingPage } from './pages/TrackingPage.tsx';
 import { DashboardPage } from './pages/DashboardPage.tsx';
 import { NewAnalysisPage } from './pages/NewAnalysisPage.tsx';
 import { HistoryPage } from './pages/HistoryPage.tsx';
 import { AbjadPage } from './pages/AbjadPage.tsx';
 import { ElementsPage } from './pages/ElementsPage.tsx';
+import { CompatibilityGridPage } from './pages/CompatibilityGridPage.tsx';
 import { LibraryPage } from './pages/LibraryPage.tsx';
 import { DocumentsPage } from './pages/DocumentsPage.tsx';
 import { AdminPage } from './pages/AdminPage.tsx';
 
 export default function App() {
-  const [activeRoute, setActiveRoute] = useState<NavRoute>('dashboard');
+  const [activeRoute, setActiveRoute] = useState<NavRoute>('subscriptions');
   const [mobileOpen, setMobileOpen] = useState(false);
 
   // Dual Theme: Neural Dark / Heritage Light
@@ -48,14 +50,20 @@ export default function App() {
     }
   }, [isDark]);
 
-  // Active RBAC session (default Super administrateur for full initial exploration)
-  const [session, setSession] = useState<ActiveSession>({
-    userName: 'Issa Kamara',
-    role: 'SUPER_ADMIN',
-  });
+  // Admin session token lives strictly in React memory (never localStorage/sessionStorage)
+  const [adminToken, setAdminToken] = useState<string | null>(null);
+  const [adminName, setAdminName] = useState<string>('Seydina Fall');
+
+  const session: ActiveSession = useMemo(
+    () => ({
+      userName: adminToken ? adminName : 'Espace public',
+      role: adminToken ? 'SEYDINA_EXPERT' : 'READER',
+      adminToken,
+    }),
+    [adminToken, adminName]
+  );
 
   const [roles, setRoles] = useState<RoleDefinition[]>(Object.values(ROLE_DEFINITIONS));
-  const [users, setUsers] = useState<UserAccount[]>([]);
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [activeVersion, setActiveVersion] = useState<AbjadVersion | null>(null);
   const [versions, setVersions] = useState<AbjadVersion[]>([]);
@@ -68,13 +76,32 @@ export default function App() {
   // Cross-page selections
   const [selectedAnalysis, setSelectedAnalysis] = useState<AnalysisRecord | null>(null);
   const [reportAnalysis, setReportAnalysis] = useState<AnalysisRecord | null>(null);
+  const [trackingPrefill, setTrackingPrefill] = useState<{ id: string; code: string }>({
+    id: '',
+    code: '',
+  });
   const [quickWord, setQuickWord] = useState<{ arabic: string; name: string }>({
     arabic: 'نور',
     name: 'Nour',
   });
 
-  const currentRole =
-    roles.find((r) => r.code === session.role) || ROLE_DEFINITIONS[session.role];
+  const currentRole: RoleDefinition = useMemo(() => {
+    const base = roles.find((r) => r.code === session.role) || ROLE_DEFINITIONS[session.role];
+    if (!adminToken) {
+      return {
+        ...base,
+        label: 'Visiteur',
+        canCreateAnalysis: false,
+        canEditAbjad: false,
+        canEditElements: false,
+        canValidateTranscriptions: false,
+        canManageLibrary: false,
+        canViewAudit: false,
+        canManageBackups: false,
+      };
+    }
+    return base;
+  }, [roles, session.role, adminToken]);
 
   const refreshAll = useCallback(async () => {
     setLoadError(null);
@@ -88,7 +115,6 @@ export default function App() {
         api.getKnowledge(session),
       ]);
       setRoles(rolesRes.roles);
-      setUsers(rolesRes.users);
       setMetrics(dashRes);
       setActiveVersion(abjadRes.activeVersion);
       setVersions(abjadRes.versions);
@@ -121,6 +147,22 @@ export default function App() {
     setActiveRoute('history');
   };
 
+  const handleGoToTracking = (prefillId?: string, prefillCode?: string) => {
+    if (prefillId || prefillCode) {
+      setTrackingPrefill({ id: prefillId || '', code: prefillCode || '' });
+    }
+    setActiveRoute('tracking');
+  };
+
+  const handleAdminLogin = (token: string, name: string) => {
+    setAdminToken(token);
+    setAdminName(name || 'Seydina Fall');
+  };
+
+  const handleAdminLogout = () => {
+    setAdminToken(null);
+  };
+
   return (
     <>
       <SidebarLayout
@@ -132,6 +174,7 @@ export default function App() {
         setMobileOpen={setMobileOpen}
         currentUserName={session.userName}
         currentRole={currentRole}
+        isAdminAuthenticated={Boolean(adminToken)}
       >
         {loadError && (
           <div className="mb-6 rounded-xl border border-[#B91C1C]/35 bg-[#FEF2F2] dark:bg-[#3A1212] p-4 text-sm text-[#991B1B] dark:text-[#FCA5A5] flex items-center justify-between gap-4">
@@ -158,6 +201,17 @@ export default function App() {
           </div>
         ) : (
           <>
+            {activeRoute === 'subscriptions' && (
+              <SubscriptionsPage onGoToTracking={handleGoToTracking} />
+            )}
+
+            {activeRoute === 'tracking' && (
+              <TrackingPage
+                prefillId={trackingPrefill.id}
+                prefillCode={trackingPrefill.code}
+              />
+            )}
+
             {activeRoute === 'dashboard' && (
               <DashboardPage
                 metrics={metrics}
@@ -214,6 +268,8 @@ export default function App() {
               />
             )}
 
+            {activeRoute === 'compatibility' && <CompatibilityGridPage />}
+
             {activeRoute === 'library' && (
               <LibraryPage
                 session={session}
@@ -235,10 +291,8 @@ export default function App() {
             {activeRoute === 'admin' && (
               <AdminPage
                 session={session}
-                onChangeSession={setSession}
-                roles={roles}
-                users={users}
-                currentRole={currentRole}
+                onAdminLogin={handleAdminLogin}
+                onAdminLogout={handleAdminLogout}
                 onRefreshAll={refreshAll}
               />
             )}
