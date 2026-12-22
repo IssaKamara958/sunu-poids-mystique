@@ -5,9 +5,41 @@ import path from 'path';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-export default defineConfig(() => {
+const ROOT_DIR = import.meta.dirname;
+
+export default defineConfig(({ mode }) => {
+  const isProd = mode === 'production';
+
   return {
     plugins: [
+      // Prevents @vite/client from opening an unreachable HMR WebSocket in
+      // middleware preview environments while preserving all client exports.
+      {
+        name: 'disable-preview-hmr-ws',
+        apply: 'serve',
+        enforce: 'pre',
+        transform(code: string, id: string) {
+          if (id.includes('vite/dist/client/client.mjs')) {
+            return {
+              code: code
+                .replace(
+                  'await wsTransport.connect(handlers);',
+                  '/* HMR WebSocket disabled in preview */ return;'
+                )
+                .replace(
+                  'await wsTransport.disconnect();',
+                  '/* HMR WebSocket disabled in preview */ return;'
+                )
+                .replace(
+                  'wsTransport.send(data);',
+                  '/* HMR WebSocket disabled in preview */ return;'
+                ),
+              map: null,
+            };
+          }
+          return null;
+        },
+      },
       react(),
       tailwindcss(),
       VitePWA({
@@ -53,7 +85,8 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          globPatterns: isProd ? ['**/*.{js,css,html,ico,png,svg,woff,woff2}'] : [],
+          navigateFallback: isProd ? 'index.html' : null,
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           runtimeCaching: [
             {
@@ -89,6 +122,7 @@ export default defineConfig(() => {
         devOptions: {
           enabled: true,
           type: 'module',
+          suppressWarnings: true,
         },
       }),
       // Copies src/assets into dist/ so root-relative URLs like
@@ -101,8 +135,8 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
+          const distDir = path.resolve(ROOT_DIR, 'dist');
+          const srcAssets = path.resolve(ROOT_DIR, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, { recursive: true, force: true });
@@ -116,7 +150,7 @@ export default defineConfig(() => {
     resolve: {
       dedupe: ['react', 'react-dom'],
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': ROOT_DIR,
       },
     },
     server: {

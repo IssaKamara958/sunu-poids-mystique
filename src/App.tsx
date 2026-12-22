@@ -22,10 +22,15 @@ import { CompatibilityGridPage } from './pages/CompatibilityGridPage.tsx';
 import { LibraryPage } from './pages/LibraryPage.tsx';
 import { DocumentsPage } from './pages/DocumentsPage.tsx';
 import { AdminPage } from './pages/AdminPage.tsx';
+import { applyRouteSeo, getInitialRouteFromUrl } from './utils/seo.ts';
 
 export default function App() {
-  const [activeRoute, setActiveRoute] = useState<NavRoute>('subscriptions');
+  const [activeRoute, setActiveRoute] = useState<NavRoute>(() => getInitialRouteFromUrl());
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    applyRouteSeo(activeRoute);
+  }, [activeRoute]);
 
   // Dual Theme: Neural Dark / Heritage Light
   const [isDark, setIsDark] = useState<boolean>(() => {

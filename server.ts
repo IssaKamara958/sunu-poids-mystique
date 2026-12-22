@@ -1934,6 +1934,54 @@ async function startServer() {
 
   app.use('/api/v1', api);
 
+  // Dynamic SEO endpoints (robots.txt & sitemap.xml)
+  const resolveBaseUrl = (req: express.Request): string => {
+    const envUrl = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
+    if (envUrl && /^https?:\/\//i.test(envUrl)) return envUrl;
+    const proto = (req.headers['x-forwarded-proto'] as string)?.split(',')[0]?.trim() || req.protocol;
+    const host = (req.headers['x-forwarded-host'] as string)?.split(',')[0]?.trim() || req.get('host');
+    return host ? `${proto}://${host}` : 'http://localhost:3000';
+  };
+
+  app.get('/robots.txt', (req, res) => {
+    const baseUrl = resolveBaseUrl(req);
+    res.type('text/plain').send(
+      [
+        '# Sunu Poids Mystique — Politique d\'indexation',
+        'User-agent: *',
+        'Allow: /',
+        'Disallow: /api/',
+        'Disallow: /data/',
+        'Disallow: /?page=tracking',
+        'Disallow: /?page=admin',
+        `Sitemap: ${baseUrl}/sitemap.xml`,
+        '',
+      ].join('\n')
+    );
+  });
+
+  app.get('/sitemap.xml', (req, res) => {
+    const baseUrl = resolveBaseUrl(req);
+    const today = new Date().toISOString().slice(0, 10);
+    const urls = [
+      { loc: `${baseUrl}/`, changefreq: 'weekly', priority: '1.0' },
+      { loc: `${baseUrl}/?page=subscriptions`, changefreq: 'weekly', priority: '0.95' },
+      { loc: `${baseUrl}/?page=compatibility`, changefreq: 'monthly', priority: '0.90' },
+      { loc: `${baseUrl}/?page=abjad`, changefreq: 'monthly', priority: '0.85' },
+      { loc: `${baseUrl}/?page=elements`, changefreq: 'monthly', priority: '0.85' },
+      { loc: `${baseUrl}/?page=new-analysis`, changefreq: 'monthly', priority: '0.80' },
+      { loc: `${baseUrl}/?page=library`, changefreq: 'weekly', priority: '0.80' },
+      { loc: `${baseUrl}/?page=dashboard`, changefreq: 'weekly', priority: '0.70' },
+    ];
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
+      .map(
+        (u) =>
+          `  <url>\n    <loc>${u.loc.replace(/&/g, '&amp;')}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`
+      )
+      .join('\n')}\n</urlset>\n`;
+    res.type('application/xml').send(xml);
+  });
+
   const isProd = process.env.NODE_ENV === 'production';
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
@@ -1944,9 +1992,24 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
+    const indexHtmlPath = path.join(distPath, 'index.html');
+    app.use(express.static(distPath, { index: false }));
+    app.get('*', (req, res) => {
+      try {
+        const baseUrl = resolveBaseUrl(req);
+        const page = typeof req.query.page === 'string' ? req.query.page : '';
+        const canonical = page ? `${baseUrl}/?page=${encodeURIComponent(page)}` : `${baseUrl}/`;
+        let html = fs.readFileSync(indexHtmlPath, 'utf-8');
+        html = html
+          .replace(/content="\/og-image\.png"/g, `content="${baseUrl}/og-image.png"`)
+          .replace(
+            '</head>',
+            `    <link rel="canonical" href="${canonical}" />\n    <meta property="og:url" content="${canonical}" />\n  </head>`
+          );
+        res.type('html').send(html);
+      } catch {
+        res.sendFile(indexHtmlPath);
+      }
     });
   }
 
