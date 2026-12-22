@@ -1,0 +1,6 @@
+{
+  "name": "Sunu Poids Mystique",
+  "description": "Plateforme web et PWA de référence pour la méthode traditionnelle Abjad maghrébine enseignée par Seydina Fall : calcul, transcription arabe, quatre éléments, correspondances, bibliothèque et rapports A4.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,1191 @@
+# **CAHIER DES CHARGES TECHNIQUE ET FONCTIONNEL**
+
+# **SUNU POIDS MYSTIQUE**
+
+GUIDE FULLSTACK COMPLET · SPÉCIFICATIONS PRODUIT · ARCHITECTURE LOGICIELLE · PLAN DE DÉVELOPPEMENT
+
+[Alawite last section (juz') of a 30-volume Qur'an - Qatar Museums](https://images.openai.com/static-rsc-4/B964LiaPHZFAX-uov0fB5fYzQhq40fzc08d2IQCSTejUznAayPdfVsJfMQn5wCds2AyJuDbczMi9i3x3zIm_iknP7pSC0Hn_4MlpGxxrPOxfmdBhAYt9D6YZxiZXJF493zMoQdxKoZuuSjmFGyp799RwnDZPAjKHl0yppjcIgYk?purpose=inline)
+
+[Al farabi Vector Images | DepositPhotos](https://images.openai.com/static-rsc-4/I0hCLSIyHcGhjPC3RDD1RNz3O1IRq3_MPHIvN48RKK_U7ACdfppwBnB3fMyiumN7ShGxkn2fR7A8t9vKHQYILM-MczRJNM3TFDUuO6eoUSb3holbOwCgzISUZXmqgDEGeKOnTPG_a4Jqb_NX8eAmh8Wn6u8jlNXibxf9Vo1qzZw?purpose=inline)
+
+[Gold detailed elegance background](https://images.openai.com/static-rsc-4/DuxD1RK40e6R3gGL3atcgusUbjduUqlKnyimbxhuX2yIFYyTPx3goozLDspDvyGQiQgt-BPqmEtcLPP3FReDcFxlIR2riZtxxPdoC-YO6Ql7KH0tebSrmAcAPi30ASxkR7oYvhPXdLg0rVFZQLoPZN8dyt13ZZhSPY6YdgXKj4TbhYhNack9fmH1OGjcIkfT?purpose=inline)
+
+11
+
+# **SUNU POIDS MYSTIQUE**
+
+**De la tradition des lettres à l'intelligence numérique.**
+
+Projet fullstack
+
+Multi-utilisateur
+
+Architecture évolutive
+
+Mobile & Desktop
+
+## **1. Vision générale du produit**
+
+**Sunu Poids Mystique** sera une application web fullstack destinée à centraliser, structurer, automatiser et documenter l'ensemble de la méthode traditionnelle enseignée par Seydina Fall.
+
+Il ne s'agit pas uniquement d'un calculateur Abjad. L'application doit prendre en charge tout le cycle de travail :
+
+- Gestion des utilisateurs et des autorisations.
+- Gestion du référentiel Abjad maghrébin.
+- Transcription des noms et mots en arabe.
+- Calcul automatique des valeurs numériques.
+- Détermination du reste de la division par quatre.
+- Identification des quatre éléments.
+- Consultation des correspondances traditionnelles.
+- Gestion des Zikr, des aumônes, des jours et des couleurs.
+- Historique des analyses.
+- Gestion des explications et enseignements de Seydina.
+- Production de rapports et documents PDF.
+- Administration complète du système.
+- Sauvegarde, restauration et traçabilité.
+- Évolution future vers une plateforme pédagogique et un écosystème numérique.
+
+### **Objectif fondamental**
+
+L'application doit reproduire fidèlement les règles validées par Seydina, sans inventer de correspondances, modifier les valeurs ou présenter les interprétations traditionnelles comme des vérités scientifiques.
+
+## **2. Architecture fonctionnelle globale**
+
+Le système sera organisé autour de 12 grands domaines fonctionnels.
+
+**SUNU POIDS MYSTIQUE**
+
+Plateforme centrale
+
+Utilisateurs & rôles
+
+Bibliothèque Abjad
+
+Transcription arabe
+
+Moteur de calcul
+
+Quatre éléments
+
+Correspondances
+
+Historique
+
+Enseignements
+
+Documents PDF
+
+Statistiques
+
+Administration
+
+Sécurité & sauvegardes
+
+**Socle technique commun**
+
+API · Base de données · Authentification · Journalisation · Stockage · Tests
+
+## **3. Stack technologique recommandée**
+
+Je recommande une architecture moderne, maîtrisable, économique à exploiter et capable d'évoluer sans reconstruction complète.
+
+| Couche             | Technologie                                 |
+| ------------------ | ------------------------------------------- |
+| Frontend           | React + TypeScript                          |
+| Build              | Vite                                        |
+| UI                 | Tailwind CSS + shadcn/ui                    |
+| Icônes             | Lucide React                                |
+| Backend            | Django + Django REST Framework              |
+| Base de données    | PostgreSQL                                  |
+| ORM                | Django ORM                                  |
+| Authentification   | Django Auth + JWT                           |
+| Validation         | Zod côté frontend, serializers côté backend |
+| Documentation API  | OpenAPI / Swagger                           |
+| Cache              | Redis, lorsque nécessaire                   |
+| Tâches asynchrones | Celery, selon les besoins                   |
+| PDF                | WeasyPrint ou ReportLab                     |
+| Tests frontend     | Vitest + Testing Library                    |
+| Tests backend      | Pytest + pytest-django                      |
+| Déploiement        | Docker + Nginx                              |
+| Versionnement      | Git + GitHub                                |
+
+**Pourquoi cette combinaison ?**
+
+React permet de créer une interface interactive et moderne. Django apporte une base backend robuste, un système d'administration puissant, une gestion mature des permissions et une excellente intégration PostgreSQL.
+
+Le choix de PostgreSQL permettra notamment de conserver un historique fiable, de gérer les relations entre les données et de faire évoluer les référentiels sans multiplier les solutions techniques.
+
+La première version ne doit pas dépendre de services payants ou d'une intelligence artificielle externe pour réaliser ses calculs fondamentaux.
+
+## **4. Identité visuelle et expérience utilisateur (UI/UX)**
+
+L'application doit posséder une identité visuelle reconnaissable, respectueuse du caractère culturel et documentaire du projet.
+
+### **Direction artistique**
+
+# **بجد**
+
+**Neural Dark**
+
+Noir profond, or mat, contrastes doux et motifs géométriques.
+
+# **بجد**
+
+**Heritage Light**
+
+Ivoire, sable, brun et or, inspiration manuscrits maghrébins.
+
+### **Principes d'interface**
+
+- Interface responsive : smartphone, tablette et ordinateur.
+- Mode sombre et mode clair.
+- Support RTL pour les textes arabes.
+- Typographie arabe adaptée, notamment Amiri ou Noto Naskh Arabic.
+- Affichage correct des lettres isolées et liées.
+- Navigation simple et cohérente.
+- Accessibilité clavier et contraste suffisant.
+- Impression optimisée des rapports.
+- Interface française initialement, avec possibilité d'ajouter l'arabe et le wolof.
+
+### **Structure de navigation**
+
+| Menu             | Contenu                        |
+| ---------------- | ------------------------------ |
+| Tableau de bord  | Vue générale                   |
+| Nouvelle analyse | Calcul Abjad                   |
+| Mes analyses     | Historique                     |
+| Alphabet Abjad   | Lettres et valeurs             |
+| Quatre éléments  | Référentiel                    |
+| Correspondances  | Jours, couleurs, aumônes, Zikr |
+| Bibliothèque     | Enseignements                  |
+| Documents        | Rapports PDF                   |
+| Utilisateurs     | Gestion des comptes            |
+| Administration   | Configuration                  |
+| Audit            | Journal des opérations         |
+
+## **5. Module 01 — Gestion des utilisateurs et des rôles**
+
+L'application doit prendre en charge plusieurs profils.
+
+| Rôle                 | Responsabilités                        |
+| -------------------- | -------------------------------------- |
+| Super administrateur | Gestion intégrale de la plateforme     |
+| Seydina / Expert     | Validation des règles et enseignements |
+| Administrateur       | Gestion opérationnelle                 |
+| Chercheur            | Études et consultation autorisées      |
+| Utilisateur          | Réalisation de ses propres analyses    |
+| Lecteur              | Consultation des contenus publics      |
+
+### **Fonctionnalités**
+
+- Inscription et connexion.
+- Connexion par email et mot de passe.
+- Vérification de l'adresse email.
+- Réinitialisation du mot de passe.
+- Gestion du profil.
+- Modification du mot de passe.
+- Déconnexion de toutes les sessions.
+- Suspension et réactivation des comptes.
+- Attribution des rôles.
+- Permissions par module.
+- Gestion des sessions actives.
+- Historique de connexion.
+- Protection contre les tentatives répétées.
+
+**Règle essentielle :** seul un profil expressément autorisé pourra modifier le tableau Abjad et les correspondances officielles.
+
+## **6. Module 02 — Bibliothèque Abjad maghrébin**
+
+C'est l'un des modules fondamentaux du système.
+
+### **Référentiel initial**
+
+| Lettre | Valeur | Lettre | Valeur |
+| ------ | ------ | ------ | ------ |
+| ا      | 1      | ي      | 10     |
+| ب      | 2      | ك      | 20     |
+| ج      | 3      | ل      | 30     |
+| د      | 4      | م      | 40     |
+| ه      | 5      | ن      | 50     |
+| و      | 6      | ص      | 60     |
+| ز      | 7      | ع      | 70     |
+| ح      | 8      | ف      | 80     |
+| ط      | 9      | ض      | 90     |
+| ق      | 100    | ظ      | 800    |
+| ر      | 200    | غ      | 900    |
+| س      | 300    | ش      | 1000   |
+| ت      | 400    | ث      | 500    |
+| خ      | 600    | ذ      | 700    |
+
+### **Fonctionnalités attendues**
+
+1. Afficher les 28 lettres.
+2. Afficher les valeurs correspondantes.
+3. Rechercher une lettre.
+4. Afficher les variantes de classement si elles sont documentées.
+5. Consulter les explications associées à chaque lettre.
+6. Modifier une valeur uniquement avec autorisation.
+7. Conserver l'historique des modifications.
+8. Exporter le tableau en PDF et CSV.
+9. Restaurer une version antérieure du référentiel.
+
+### **Point technique important**
+
+Les valeurs doivent être stockées dans la base de données et non dispersées dans plusieurs fichiers JavaScript.
+
+Le système doit utiliser un référentiel versionné. Une modification du tableau ne doit jamais recalculer silencieusement les anciennes analyses.
+
+## **7. Module 03 — Transcription des noms en arabe**
+
+C'est un module particulièrement important.
+
+Un nom français, wolof ou d'une autre langue ne possède pas nécessairement une seule transcription arabe possible.
+
+L'application doit donc distinguer :
+
+- Le nom original.
+- La transcription arabe proposée.
+- La transcription arabe validée.
+- La méthode de transcription.
+- La personne ayant effectué la validation.
+
+### **Fonctionnalités**
+
+- Saisie d'un prénom.
+- Saisie d'un nom complet.
+- Saisie d'un mot ou d'une expression.
+- Saisie directe en arabe.
+- Proposition de transcription.
+- Modification manuelle.
+- Comparaison de plusieurs graphies.
+- Validation par un expert.
+- Enregistrement des variantes.
+- Affichage des lettres composant le mot.
+
+**Exemple pédagogique :**
+
+Pour le mot نور :
+
+| Lettre    | Valeur  |
+| --------- | ------- |
+| ن         | 50      |
+| و         | 6       |
+| ر         | 200     |
+| **Total** | **256** |
+
+L'utilisateur doit pouvoir vérifier visuellement chaque lettre avant de lancer le calcul.
+
+### **Règles à prévoir**
+
+Le système devra documenter le traitement de :
+
+- Hamza : ء
+- Alif : ا
+- Alif avec hamza : أ، إ
+- Ta marbuta : ة
+- Alif maqsura : ى
+- Tashkil : voyelles et signes diacritiques.
+- Lettres répétées.
+- Espaces et séparateurs.
+- Ligatures et caractères Unicode.
+
+Aucune lettre inconnue ne doit être ignorée silencieusement.
+
+La normalisation doit conserver l'orthographe originale et expliquer les transformations effectuées.
+
+## **8. Module 04 — Moteur de calcul Abjad**
+
+C'est le cœur informatique de l'application.
+
+### **Processus obligatoire**
+
+1. Récupérer la transcription arabe validée.
+2. Identifier les caractères.
+3. Séparer les lettres.
+4. Rechercher chaque valeur dans le référentiel actif.
+5. Additionner les valeurs.
+6. Diviser le total par quatre.
+7. Conserver le reste.
+8. Identifier l'élément correspondant.
+9. Afficher les correspondances validées.
+
+### **Formule**
+
+\\[ S=\sum\_{i=1}^{n}V(L_i) \\]
+
+Avec :
+
+- \\(S\\) : somme totale.
+- \\(L_i\\) : lettre étudiée.
+- \\(V(L_i)\\) : valeur Abjad de la lettre.
+
+Ensuite :
+
+\\[ S=4Q+R \\]
+
+Où :
+
+- \\(Q\\) est le quotient.
+- \\(R\\) est le reste.
+- \\(R\in\\{0,1,2,3\\}\\).
+
+### **Table de correspondance**
+
+| Reste | Élément |
+| ----- | ------- |
+| 0     | Terre   |
+| 1     | Feu     |
+| 2     | Air     |
+| 3     | Eau     |
+
+### **Exemple complet**
+
+Mot : نور
+
+\\[ 50+6+200=256 \\]
+
+\\[ 256\div4=64 \\]
+
+\\[ R=0 \\]
+
+Résultat : Terre.
+
+### **Exemple de logique backend**
+
+```
+def calculate_abjad(arabic_text, abjad_reference):    letters = []    total = 0    for character in arabic_text:        if character.isspace():            continue        if character in abjad_reference:            value = abjad_reference[character]            letters.append({                "letter": character,                "value": value            })            total += value        else:            raise ValueError(                f"Caractère non pris en charge : {character}"            )    remainder = total % 4    elements = {        0: "terre",        1: "feu",        2: "air",        3: "eau"    }    return {        "letters": letters,        "total": total,        "quotient": total // 4,        "remainder": remainder,        "element": elements[remainder]    }
+```
+
+Ce code est une base pédagogique : la version de production devra également gérer les variantes orthographiques, les caractères diacritiques, les versions du référentiel et les règles validées par Seydina.
+
+## **9. Module 05 — Gestion des quatre éléments**
+
+Chaque élément doit posséder une fiche détaillée et administrable.
+
+# **🔥**
+
+**FEU**
+
+Reste 1 · Mardi · Rouge
+
+- Aumône : viande rouge et 7 colas rouges.
+- Zikr : Ya Qahhar.
+- Nombre : 306 répétitions.
+  # **💧**
+  **EAU**
+
+  Reste 3 · Lundi · Blanc / Bleu
+- Aumône : eau, lait et sucre blanc.
+- Zikr : Ya Latif.
+- Nombre : 129 répétitions.
+  # **🌍**
+  **TERRE**
+
+  Reste 0 · Samedi · Marron / Vert
+- Aumône : riz, mil et pain.
+- Zikr : Ya Razzaq.
+- Nombre : 308 répétitions.
+  # **🌬️**
+  **AIR**
+
+  Reste 2 · Mercredi · Jaune / Ciel\*\*
+- Aumône : parfum, encens et habits propres.
+- Zikr : Ya Alim.
+- Nombre : 150 répétitions.
+
+### **Fonctionnalités du module**
+
+- Création et modification des fiches.
+- Gestion des descriptions.
+- Gestion des couleurs multiples.
+- Gestion des jours.
+- Gestion des aumônes.
+- Gestion des formules de Zikr.
+- Gestion des nombres de répétitions.
+- Ajout de références documentaires.
+- Historique des versions.
+- Activation et désactivation d'une correspondance.
+- Validation par Seydina.
+
+Les données doivent être paramétrables : le développeur ne doit pas avoir besoin de modifier le code pour corriger une correspondance validée.
+
+## **10. Module 06 — Interface de nouvelle analyse**
+
+Ce sera probablement l'écran le plus utilisé.
+
+### **Parcours utilisateur**
+
+**Nouvelle analyse**
+
+Exemple interactif
+
+Démonstration avec le mot نور et les règles provisoires du projet.
+
+Nom ou mot en arabe
+
+TRANSCRIPTION
+
+# **نور**
+
+Référentiel Abjad maghrébin · version de démonstration
+
+Afficher la démonstration
+
+### **Résultat détaillé à afficher en production**
+
+Chaque analyse devra afficher :
+
+1. Identifiant de l'analyse.
+2. Date et heure.
+3. Nom original.
+4. Transcription arabe.
+5. Décomposition des lettres.
+6. Valeur de chaque lettre.
+7. Somme totale.
+8. Quotient.
+9. Reste.
+10. Élément correspondant.
+11. Jour associé.
+12. Couleurs.
+13. Aumône communiquée.
+14. Formule de Zikr.
+15. Nombre de répétitions.
+16. Version du référentiel utilisée.
+17. Statut de validation de la transcription.
+18. Avertissement sur le caractère traditionnel des correspondances.
+
+## **11. Module 07 — Historique et gestion des analyses**
+
+L'application doit conserver toutes les analyses autorisées.
+
+### **Fonctionnalités**
+
+- Liste des analyses.
+- Recherche par nom.
+- Filtrage par élément.
+- Filtrage par période.
+- Consultation détaillée.
+- Modification contrôlée.
+- Duplication d'une analyse.
+- Archivage.
+- Suppression logique.
+- Restauration.
+- Export PDF.
+- Export CSV.
+- Partage sécurisé d'un rapport.
+
+Une analyse validée doit rester immuable dans son contenu de calcul. Toute correction doit créer une nouvelle version ou une nouvelle analyse, avec une trace de l'opération.
+
+## **12. Module 08 — Bibliothèque des enseignements de Seydina**
+
+Ce module transforme l'application en véritable centre de documentation.
+
+### **Contenus à prendre en charge**
+
+- Présentation de la méthode.
+- Histoire de l'Abjad maghrébin.
+- Explication des lettres.
+- Explication des valeurs.
+- Règles de transcription.
+- Méthode de calcul.
+- Explication des quatre éléments.
+- Explication des correspondances.
+- Questions fréquentes.
+- Exemples pratiques.
+- Documents PDF.
+- Images de tableaux manuscrits.
+- Enregistrements audio autorisés.
+- Vidéos pédagogiques autorisées.
+
+### **Système éditorial**
+
+Chaque contenu doit comporter :
+
+- Titre.
+- Catégorie.
+- Auteur ou source.
+- Date de publication.
+- Date de modification.
+- Statut : brouillon, en validation, publié ou archivé.
+- Références.
+- Version.
+- Historique des modifications.
+
+Seydina doit pouvoir corriger ou compléter ses enseignements sans intervention technique.
+
+## **13. Module 09 — Rapports PDF et documents**
+
+Le moteur documentaire doit permettre de générer des rapports professionnels.
+
+### **Documents prévus**
+
+| Document              | Contenu                    |
+| --------------------- | -------------------------- |
+| Rapport individuel    | Analyse complète           |
+| Fiche Abjad           | Lettres et valeurs         |
+| Fiche élément         | Correspondances détaillées |
+| Rapport historique    | Anciennes analyses         |
+| Manuel pédagogique    | Explication de la méthode  |
+| Rapport administratif | Statistiques et activité   |
+
+### **Présentation des rapports**
+
+- Logo Sunu Poids Mystique.
+- Identité visuelle.
+- Numéro unique.
+- Date de génération.
+- Nom étudié.
+- Tableau des lettres.
+- Calcul détaillé.
+- Résultat.
+- Correspondances.
+- Références et version de méthode.
+- Mention de confidentialité, si nécessaire.
+- Mention précisant que les interprétations sont traditionnelles et non des conclusions scientifiques.
+
+Les rapports devront être disponibles en A4, avec une bonne prise en charge des polices arabes et de l'impression.
+
+## **14. Module 10 — Tableau de bord et statistiques**
+
+Le dashboard doit fournir une vue globale de l'activité.
+
+### **Indicateurs principaux**
+
+- Nombre total d'utilisateurs.
+- Nombre d'analyses effectuées.
+- Analyses du jour.
+- Analyses du mois.
+- Analyses par élément.
+- Nombre de transcriptions validées.
+- Nombre de documents publiés.
+- Activité des experts.
+- Modifications des référentiels.
+- Dernières opérations administratives.
+
+### **Visualisations**
+
+- Diagramme de répartition des éléments.
+- Évolution des analyses.
+- Activité mensuelle.
+- Répartition des types de calcul.
+- Statistiques des utilisateurs.
+
+Attention : les statistiques doivent décrire l'activité de la plateforme, pas prétendre démontrer une répartition mystique ou une propriété personnelle des utilisateurs.
+
+## **15. Module 11 — Administration générale**
+
+L'administration doit centraliser les réglages du système.
+
+### **Paramètres**
+
+- Nom de l'application.
+- Logo et identité visuelle.
+- Langues.
+- Thème.
+- Référentiel Abjad.
+- Correspondances des éléments.
+- Gestion des utilisateurs.
+- Gestion des rôles.
+- Configuration des exports.
+- Paramètres de confidentialité.
+- Notifications.
+- Sauvegardes.
+- Gestion des versions de méthode.
+- Journal d'audit.
+
+### **Gouvernance des données**
+
+Je recommande une distinction claire :
+
+- Les règles officielles sont validées par Seydina.
+- Les opérations techniques sont gérées par l'administrateur.
+- Les analyses personnelles sont accessibles selon les autorisations.
+- Les changements sensibles sont enregistrés et justifiés.
+
+## **16. Module 12 — Sécurité, sauvegardes et audit**
+
+La sécurité doit être intégrée dès le premier jour.
+
+### **Mesures indispensables**
+
+- HTTPS obligatoire.
+- Mots de passe hachés avec les mécanismes Django.
+- Protection CSRF lorsque applicable.
+- Validation serveur de toutes les données.
+- Protection contre les injections SQL.
+- Protection XSS.
+- Limitation des tentatives de connexion.
+- Permissions vérifiées côté backend.
+- Gestion sécurisée des tokens.
+- Journalisation des opérations sensibles.
+- Protection des documents privés.
+- Sauvegardes automatiques.
+- Tests de restauration.
+- Gestion des sessions.
+- Politique de conservation des données.
+
+### **Journal d'audit**
+
+Il doit enregistrer :
+
+- Utilisateur.
+- Action.
+- Module concerné.
+- Ancienne valeur.
+- Nouvelle valeur.
+- Date et heure.
+- Résultat de l'opération.
+- Motif de modification, lorsque nécessaire.
+
+Les journaux d'audit ne doivent pas être modifiables par les utilisateurs ordinaires.
+
+# **17. Architecture de la base de données PostgreSQL**
+
+Il faut construire une base relationnelle cohérente, avec des relations claires et une gestion des versions.
+
+### **Modèle de données recommandé**
+
+| Table                  | Rôle                            |
+| ---------------------- | ------------------------------- |
+| users                  | Comptes utilisateurs            |
+| roles                  | Rôles                           |
+| permissions            | Autorisations                   |
+| user_roles             | Affectation des rôles           |
+| abjad_systems          | Systèmes Abjad                  |
+| abjad_versions         | Versions du référentiel         |
+| abjad_letters          | Lettres et valeurs              |
+| transcription_rules    | Règles de transcription         |
+| transcriptions         | Transcriptions des noms         |
+| transcription_variants | Variantes orthographiques       |
+| analyses               | Analyses effectuées             |
+| analysis_letters       | Détail des lettres calculées    |
+| elements               | Quatre éléments                 |
+| correspondences        | Correspondances traditionnelles |
+| zikr_entries           | Formules de Zikr                |
+| charity_entries        | Aumônes                         |
+| knowledge_articles     | Articles pédagogiques           |
+| knowledge_categories   | Catégories documentaires        |
+| documents              | Documents associés              |
+| audit_logs             | Journal d'audit                 |
+| notifications          | Notifications                   |
+| system_settings        | Paramètres                      |
+| backups                | Historique des sauvegardes      |
+
+### **Relations principales**
+
+\#chatgpt-mermaid-\_r_jn\_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(237, 237, 237);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-\_r_jn\_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_jn\_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_jn\_ .error-icon{fill:rgb(48, 48, 48);}#chatgpt-mermaid-\_r_jn\_ .error-text{fill:rgb(237, 237, 237);stroke:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_jn\_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-\_r_jn\_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-\_r_jn\_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-\_r_jn\_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-\_r_jn\_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-\_r_jn\_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-\_r_jn\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_jn\_ .marker.cross{stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_jn\_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-\_r_jn\_ p{margin:0;}#chatgpt-mermaid-\_r_jn\_ .entityBox{fill:rgb(9, 23, 44);stroke:rgb(31, 78, 148);}#chatgpt-mermaid-\_r_jn\_ .relationshipLabelBox{fill:rgb(48, 48, 48);opacity:0.7;background-color:rgb(48, 48, 48);}#chatgpt-mermaid-\_r_jn\_ .relationshipLabelBox rect{opacity:0.5;}#chatgpt-mermaid-\_r_jn\_ .labelBkg{background-color:rgba(48, 48, 48, 0.5);}#chatgpt-mermaid-\_r_jn\_ .edgeLabel{background-color:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_jn\_ .edgeLabel .label rect{fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_jn\_ .edgeLabel .label text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_jn\_ .edgeLabel .label{fill:rgb(31, 78, 148);font-size:14px;}#chatgpt-mermaid-\_r_jn\_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_jn\_ .edge-pattern-dashed{stroke-dasharray:8,8;}#chatgpt-mermaid-\_r_jn\_ .node rect,#chatgpt-mermaid-\_r_jn\_ .node circle,#chatgpt-mermaid-\_r_jn\_ .node ellipse,#chatgpt-mermaid-\_r_jn\_ .node polygon{fill:rgb(9, 23, 44);stroke:rgb(31, 78, 148);stroke-width:1px;}#chatgpt-mermaid-\_r_jn\_ .relationshipLine{stroke:rgb(175, 175, 175);stroke-width:1px;fill:none;}#chatgpt-mermaid-\_r_jn\_ .marker{fill:none!important;stroke:rgb(175, 175, 175)!important;stroke-width:1;}#chatgpt-mermaid-\_r_jn\_ [data-look=neo].labelBkg{background-color:rgba(48, 48, 48, 0.5);}#chatgpt-mermaid-\_r_jn\_ .node .neo-node{stroke:rgb(31, 78, 148);}#chatgpt-mermaid-\_r_jn\_ [data-look="neo"].node rect,#chatgpt-mermaid-\_r_jn\_ [data-look="neo"].cluster rect,#chatgpt-mermaid-\_r_jn\_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-\_r_jn\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_jn\_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-\_r_jn\_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-\_r_jn\_-gradient);stroke-width:1px;}#chatgpt-mermaid-\_r_jn\_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_jn\_ [data-look="neo"].node .neo-line path{stroke:rgb(31, 78, 148);filter:none;}#chatgpt-mermaid-\_r_jn\_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-\_r_jn\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_jn\_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-\_r_jn\_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-\_r_jn\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_jn\_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-\_r_jn\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_jn\_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}USERSANALYSESTRANSCRIPTIONSAUDIT_LOGSABJAD_SYSTEMSABJAD_VERSIONSABJAD_LETTERSTRANSCRIPTION_VARIANTSANALYSIS_LETTERSELEMENTSCORRESPONDENCESZIKR_ENTRIESCHARITY_ENTRIESKNOWLEDGE_CATEGORIESKNOWLEDGE_ARTICLESDOCUMENTSROLESUSER_ROLEScreatesvalidatesgeneratescontainsdefineshasused_incontainsidentifieshasincludesincludesgroupsreferencesassignedreceives
+
+### **Principes de conception**
+
+**1. Historisation**
+
+Chaque analyse conserve les références exactes des versions du référentiel et des correspondances utilisées.
+
+**2. Intégrité**
+
+Les valeurs numériques doivent être stockées en entiers. Les calculs sont exécutés côté serveur, jamais uniquement dans le navigateur.
+
+**3. Traçabilité**
+
+Une modification de la valeur d'une lettre ne modifie pas les résultats historiques.
+
+**4. Séparation des données**
+
+Les informations personnelles des utilisateurs sont séparées des contenus pédagogiques et des référentiels publics.
+
+**5. Évolutivité**
+
+Il faut pouvoir ajouter de nouvelles méthodes ou variantes sans casser le fonctionnement de la méthode maghrébine initiale.
+
+## **18. API REST : organisation backend**
+
+Le backend Django REST Framework exposera des routes structurées.
+
+| Domaine          | Endpoints principaux       |
+| ---------------- | -------------------------- |
+| Authentification | `/api/v1/auth/`            |
+| Utilisateurs     | `/api/v1/users/`           |
+| Rôles            | `/api/v1/roles/`           |
+| Abjad            | `/api/v1/abjad/`           |
+| Lettres          | `/api/v1/abjad/letters/`   |
+| Transcriptions   | `/api/v1/transcriptions/`  |
+| Analyses         | `/api/v1/analyses/`        |
+| Éléments         | `/api/v1/elements/`        |
+| Correspondances  | `/api/v1/correspondences/` |
+| Zikr             | `/api/v1/zikr/`            |
+| Aumônes          | `/api/v1/charities/`       |
+| Bibliothèque     | `/api/v1/knowledge/`       |
+| Documents        | `/api/v1/documents/`       |
+| Statistiques     | `/api/v1/dashboard/`       |
+| Audit            | `/api/v1/audit/`           |
+| Paramètres       | `/api/v1/settings/`        |
+| Sauvegardes      | `/api/v1/backups/`         |
+
+### **Exemple de requête de calcul**
+
+```
+
+{
+  "arabic_text": "نور",
+  "abjad_version": "maghrebi-v1",
+  "transcription_id": null,
+  "analysis_label": "Exemple pédagogique"
+}
+
+```
+
+### **Exemple de réponse**
+
+```
+
+{
+  "analysis_id": "SPM-2026-000001",
+  "arabic_text": "نور",
+  "letters": [
+    {"letter": "ن", "value": 50},
+    {"letter": "و", "value": 6},
+    {"letter": "ر", "value": 200}
+  ],
+  "total": 256,
+  "quotient": 64,
+  "remainder": 0,
+  "element": {
+    "code": "TERRE",
+    "name": "Terre",
+    "day": "Samedi",
+    "colors": ["Marron", "Vert"],
+    "zikr": {
+      "name": "Ya Razzaq",
+      "count": 308
+    },
+    "charities": ["Riz", "Mil", "Pain"]
+  },
+  "abjad_version": "maghrebi-v1",
+  "status": "calculated"
+}
+
+```
+
+Ces exemples constituent le contrat fonctionnel à implémenter. Le serveur devra notamment refuser les versions inconnues, les lettres non prises en charge et les référentiels inactifs.
+
+## **19. Architecture du projet et organisation du code**
+
+Je recommande un monorepo pour faciliter le développement, la maintenance et le déploiement.
+
+```
+sunu-poids-mystique/
+│
+├── frontend/
+│   ├── public/
+│   └── src/
+│       ├── app/
+│       ├── components/
+│       ├── layouts/
+│       ├── pages/
+│       ├── modules/
+│       │   ├── authentication/
+│       │   ├── dashboard/
+│       │   ├── abjad/
+│       │   ├── transcription/
+│       │   ├── calculator/
+│       │   ├── elements/
+│       │   ├── correspondences/
+│       │   ├── analyses/
+│       │   ├── knowledge/
+│       │   ├── documents/
+│       │   ├── administration/
+│       │   └── audit/
+│       ├── services/
+│       ├── hooks/
+│       ├── types/
+│       ├── utils/
+│       └── styles/
+│
+├── backend/
+│   ├── config/
+│   ├── apps/
+│   │   ├── accounts/
+│   │   ├── permissions/
+│   │   ├── abjad/
+│   │   ├── transcription/
+│   │   ├── calculator/
+│   │   ├── elements/
+│   │   ├── correspondences/
+│   │   ├── analyses/
+│   │   ├── knowledge/
+│   │   ├── documents/
+│   │   ├── audit/
+│   │   └── dashboard/
+│   ├── tests/
+│   └── manage.py
+│
+├── infrastructure/
+│   ├── docker/
+│   ├── nginx/
+│   └── deployment/
+│
+├── docs/
+│   ├── specifications/
+│   ├── architecture/
+│   ├── api/
+│   └── methodology/
+│
+├── scripts/
+├── .env.example
+├── docker-compose.yml
+└── README.md
+```
+
+Chaque module devra avoir ses propres modèles, serializers, services, permissions, vues et tests, avec des interfaces claires entre les domaines.
+
+## **20. Fonctionnalités avancées à prévoir**
+
+Une plateforme complète ne doit pas s'arrêter aux calculs de base.
+
+### **A. Comparateur de transcriptions**
+
+Permettre de comparer plusieurs écritures arabes d'un même prénom et de voir comment les valeurs numériques changent.
+
+### **B. Comparateur de référentiels**
+
+Comparer le tableau maghrébin à d'autres variantes historiques, dans un espace documentaire distinct. Le moteur principal restera verrouillé sur le référentiel maghrébin validé.
+
+### **C. Assistant pédagogique**
+
+Un assistant pourra expliquer les opérations :
+
+- Pourquoi une lettre possède une valeur donnée.
+- Comment obtenir la somme.
+- Comment calculer le reste.
+- Comment consulter la grille des correspondances.
+
+Il devra s'appuyer exclusivement sur les contenus validés et signaler lorsqu'une information manque.
+
+### **D. Gestion des enseignements audio et vidéo**
+
+- Enregistrer les explications de Seydina avec son autorisation.
+- Classer les interventions.
+- Ajouter des transcriptions textuelles.
+- Rechercher dans les contenus.
+- Relier les explications aux modules concernés.
+
+### **E. Mode recherche**
+
+Permettre aux utilisateurs autorisés de réaliser des études comparatives, sans altérer les données officielles.
+
+### **F. Mode hors connexion**
+
+Une PWA pourra permettre de consulter les contenus publics déjà téléchargés. Les calculs enregistrés devront être synchronisés avec le serveur de manière contrôlée, en conservant les versions de règles utilisées.
+
+## **21. Tests et contrôle qualité**
+
+Le moteur Abjad est un composant critique : une seule erreur de lettre peut changer le reste et donc le résultat.
+
+### **Tests obligatoires**
+
+| Test            | Vérification                       |
+| --------------- | ---------------------------------- |
+| Alphabet        | 28 lettres présentes               |
+| Valeurs         | 28 valeurs correctes               |
+| Six lettres     | Valeurs maghrébines correctes      |
+| Addition        | Somme exacte                       |
+| Division        | Reste correct                      |
+| Correspondances | 4 résultats corrects               |
+| Unicode         | Caractères arabes correctement lus |
+| Transcription   | Variantes contrôlées               |
+| Permissions     | Accès correctement limité          |
+| Historique      | Résultats historiques préservés    |
+| PDF             | Affichage arabe correct            |
+| Sauvegarde      | Restauration fonctionnelle         |
+
+### **Tests de référence**
+
+Le système devra réussir au minimum ces contrôles :
+
+| Mot  | Total | Reste | Élément |
+| ---- | ----- | ----- | ------- |
+| نور  | 256   | 0     | Terre   |
+| باب  | 5     | 1     | Feu     |
+| كتاب | 423   | 3     | Eau     |
+| شمس  | 1350  | 2     | Air     |
+
+Ces exemples sont des jeux de test arithmétiques, et non des interprétations validées par Seydina.
+
+### **Tests complémentaires**
+
+- Tests unitaires du moteur.
+- Tests d'intégration API.
+- Tests de permissions.
+- Tests de sécurité.
+- Tests de charge.
+- Tests sur différents navigateurs.
+- Tests responsive.
+- Tests de restauration.
+- Tests de non-régression après chaque modification.
+
+## **22. Déploiement et exploitation**
+
+### **Environnements**
+
+Il faut impérativement séparer trois environnements :
+
+1. **Local :** développement et tests.
+2. **Staging :** validation fonctionnelle avec données de test.
+3. **Production :** plateforme réellement utilisée.
+
+### **Architecture de production**
+
+\#chatgpt-mermaid-\_r_kc\_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;fill:rgb(237, 237, 237);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-\_r_kc\_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_kc\_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-\_r_kc\_ .error-icon{fill:rgb(48, 48, 48);}#chatgpt-mermaid-\_r_kc\_ .error-text{fill:rgb(237, 237, 237);stroke:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_kc\_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-\_r_kc\_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-\_r_kc\_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-\_r_kc\_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-\_r_kc\_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-\_r_kc\_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-\_r_kc\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_kc\_ .marker.cross{stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_kc\_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:16px;}#chatgpt-mermaid-\_r_kc\_ p{margin:0;}#chatgpt-mermaid-\_r_kc\_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_kc\_ .cluster-label text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_kc\_ .cluster-label span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_kc\_ .cluster-label span p{background-color:transparent;}#chatgpt-mermaid-\_r_kc\_ .label text,#chatgpt-mermaid-\_r_kc\_ span{fill:rgb(237, 237, 237);color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_kc\_ .node rect,#chatgpt-mermaid-\_r_kc\_ .node circle,#chatgpt-mermaid-\_r_kc\_ .node ellipse,#chatgpt-mermaid-\_r_kc\_ .node polygon,#chatgpt-mermaid-\_r_kc\_ .node path{fill:rgb(9, 23, 44);stroke:rgb(31, 78, 148);stroke-width:1px;}#chatgpt-mermaid-\_r_kc\_ .rough-node .label text,#chatgpt-mermaid-\_r_kc\_ .node .label text,#chatgpt-mermaid-\_r_kc\_ .image-shape .label,#chatgpt-mermaid-\_r_kc\_ .icon-shape .label{text-anchor:middle;}#chatgpt-mermaid-\_r_kc\_ .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#chatgpt-mermaid-\_r_kc\_ .rough-node .label,#chatgpt-mermaid-\_r_kc\_ .node .label,#chatgpt-mermaid-\_r_kc\_ .image-shape .label,#chatgpt-mermaid-\_r_kc\_ .icon-shape .label{text-align:center;}#chatgpt-mermaid-\_r_kc\_ .node.clickable{cursor:pointer;}#chatgpt-mermaid-\_r_kc\_ .root .anchor path{fill:rgb(175, 175, 175)!important;stroke-width:0;stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_kc\_ .arrowheadPath{fill:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_kc\_ .edgePath .path{stroke:rgb(175, 175, 175);stroke-width:1px;}#chatgpt-mermaid-\_r_kc\_ .flowchart-link{stroke:rgb(175, 175, 175);fill:none;}#chatgpt-mermaid-\_r_kc\_ .edgeLabel{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_kc\_ .edgeLabel p{background-color:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_kc\_ .edgeLabel rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_kc\_ .labelBkg{background-color:rgba(0, 0, 0, 0.5);}#chatgpt-mermaid-\_r_kc\_ .cluster rect{fill:rgb(48, 48, 48);stroke:rgba(255, 255, 255, 0.15);stroke-width:1px;}#chatgpt-mermaid-\_r_kc\_ .cluster text{fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_kc\_ .cluster span{color:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_kc\_ div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";font-size:12px;background:rgb(48, 48, 48);border:1px solid rgba(255, 255, 255, 0.15);border-radius:2px;pointer-events:none;z-index:100;}#chatgpt-mermaid-\_r_kc\_ .flowchartTitleText{text-anchor:middle;font-size:18px;fill:rgb(237, 237, 237);}#chatgpt-mermaid-\_r_kc\_ rect.text{fill:none;stroke-width:0;}#chatgpt-mermaid-\_r_kc\_ .icon-shape,#chatgpt-mermaid-\_r_kc\_ .image-shape{background-color:rgb(0, 0, 0);text-align:center;}#chatgpt-mermaid-\_r_kc\_ .icon-shape p,#chatgpt-mermaid-\_r_kc\_ .image-shape p{background-color:rgb(0, 0, 0);padding:2px;}#chatgpt-mermaid-\_r_kc\_ .icon-shape .label rect,#chatgpt-mermaid-\_r_kc\_ .image-shape .label rect{opacity:0.5;background-color:rgb(0, 0, 0);fill:rgb(0, 0, 0);}#chatgpt-mermaid-\_r_kc\_ .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#chatgpt-mermaid-\_r_kc\_ .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#chatgpt-mermaid-\_r_kc\_ .node .neo-node{stroke:rgb(31, 78, 148);}#chatgpt-mermaid-\_r_kc\_ [data-look="neo"].node rect,#chatgpt-mermaid-\_r_kc\_ [data-look="neo"].cluster rect,#chatgpt-mermaid-\_r_kc\_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-\_r_kc\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_kc\_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-\_r_kc\_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-\_r_kc\_-gradient);stroke-width:1px;}#chatgpt-mermaid-\_r_kc\_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_kc\_ [data-look="neo"].node .neo-line path{stroke:rgb(31, 78, 148);filter:none;}#chatgpt-mermaid-\_r_kc\_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-\_r_kc\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_kc\_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-\_r_kc\_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-\_r_kc\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_kc\_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-\_r_kc\_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-\_r_kc\_ .node text{font-size:14px;font-weight:600;letter-spacing:normal;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_kc\_ .edgeLabels text{font-size:13px;font-weight:600;letter-spacing:-0.08px;fill:rgb(153, 206, 255);}#chatgpt-mermaid-\_r_kc\_ .node tspan[font-weight="normal"],#chatgpt-mermaid-\_r_kc\_ .edgeLabels tspan[font-weight="normal"]{font-weight:600;}#chatgpt-mermaid-\_r_kc\_ .edgeLabel .label rect{opacity:1;rx:13px;ry:13px;fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-width:1px;}#chatgpt-mermaid-\_r_kc\_ .node rect,#chatgpt-mermaid-\_r_kc\_ .node circle,#chatgpt-mermaid-\_r_kc\_ .node ellipse,#chatgpt-mermaid-\_r_kc\_ .node polygon,#chatgpt-mermaid-\_r_kc\_ .node path{fill:rgb(0, 40, 77);stroke:rgba(255, 255, 255, 0.1);stroke-width:1px;}#chatgpt-mermaid-\_r_kc\_ .node rect{rx:16px;ry:16px;}#chatgpt-mermaid-\_r_kc\_ .mermaid-decision .label-container{fill:rgb(0, 14, 26);stroke:rgb(26, 62, 95);stroke-dasharray:2,2;}#chatgpt-mermaid-\_r_kc\_ .edgePaths .flowchart-link{stroke:rgb(175, 175, 175);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;}#chatgpt-mermaid-\_r_kc\_ .marker{fill:rgb(175, 175, 175);stroke:rgb(175, 175, 175);}#chatgpt-mermaid-\_r_kc\_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";}UtilisateurHTTPS / NginxReact PWADjango REST APIPostgreSQLRedisCelery WorkersPDF et tâches différéesStockage privéAudit LogsSauvegardes
+
+### **Recommandations d'exploitation**
+
+- Hébergement avec PostgreSQL.
+- Certificat HTTPS.
+- Variables sensibles dans des secrets d'environnement.
+- Sauvegardes quotidiennes.
+- Sauvegardes externes chiffrées.
+- Test périodique de restauration.
+- Surveillance des erreurs.
+- Suivi des performances.
+- Déploiement versionné.
+- Possibilité de retour à la version précédente.
+
+Pour limiter les coûts, Redis et Celery pourront être introduits lorsque les besoins réels le justifieront, sans les rendre obligatoires pour la première version.
+
+# **23. Plan de développement par phases**
+
+Je recommande un développement progressif par lots indépendants, avec validation de chaque lot avant de passer au suivant.
+
+1. **PHASE 0 — Cadrage et sécurisation**
+
+   Fondation
+   - Validation des règles avec Seydina.
+   - Cahier des charges définitif.
+   - Architecture technique.
+   - Initialisation Git.
+   - Environnements de développement.
+   - Documentation de référence.
+2. **PHASE 1 — Design System et interface**
+   - Identité visuelle.
+   - Responsive design.
+   - Navigation.
+   - Dashboard.
+   - Mode sombre et clair.
+   - Composants réutilisables.
+3. **PHASE 2 — Backend et authentification**
+   - Django.
+   - PostgreSQL.
+   - API REST.
+   - Utilisateurs.
+   - Rôles et permissions.
+   - Journalisation.
+4. **PHASE 3 — Référentiel Abjad**
+
+   Module critique
+   - Tableau maghrébin.
+   - Valeurs des 28 lettres.
+   - Versions du référentiel.
+   - Validation des six lettres particulières.
+   - Tests arithmétiques.
+5. **PHASE 4 — Transcription arabe**
+   - Saisie multilingue.
+   - Normalisation.
+   - Variantes.
+   - Validation par expert.
+   - Gestion Unicode et RTL.
+6. **PHASE 5 — Moteur de calcul**
+
+   Cœur métier
+   - Décomposition.
+   - Addition.
+   - Division par quatre.
+   - Reste.
+   - Identification de l'élément.
+   - Tests de référence.
+7. **PHASE 6 — Quatre éléments et correspondances**
+   - Feu, Eau, Terre, Air.
+   - Jours.
+   - Couleurs.
+   - Aumônes.
+   - Zikr.
+   - Gestion des versions.
+8. **PHASE 7 — Analyses et historique**
+   - Enregistrement.
+   - Recherche.
+   - Filtrage.
+   - Consultation.
+   - Archivage.
+   - Comparaison.
+9. **PHASE 8 — Documentation et bibliothèque**
+   - Articles.
+   - Enseignements.
+   - Images.
+   - Audio.
+   - Vidéo.
+   - Gestion éditoriale.
+10. **PHASE 9 — PDF et statistiques**
+    - Rapports individuels.
+    - Manuel.
+    - Exports.
+    - Dashboard avancé.
+11. **PHASE 10 — Administration et sécurité**
+    - Audit.
+    - Sauvegardes.
+    - Restauration.
+    - Permissions avancées.
+    - Tests de sécurité.
+12. **PHASE 11 — Production**
+
+    Mise en service
+    - Déploiement.
+    - Tests d'acceptation.
+    - Formation.
+    - Documentation utilisateur.
+    - Maintenance.
+
+## **24. Critères de validation avant mise en production**
+
+L'application ne sera considérée comme opérationnelle que lorsque :
+
+- Les 28 lettres du tableau maghrébin sont correctement intégrées.
+- Les six valeurs particulières sont conformes au référentiel fourni.
+- Le moteur produit les mêmes résultats que les calculs manuels.
+- Les quatre éléments sont correctement associés aux restes.
+- Les correspondances ont été validées par Seydina.
+- Les transcriptions sont vérifiables.
+- Les utilisateurs ne peuvent pas modifier les règles sans autorisation.
+- Les analyses historiques conservent leur version d'origine.
+- Les rapports PDF affichent correctement l'arabe.
+- Les sauvegardes ont été restaurées avec succès lors d'un test.
+- Les données privées ne sont pas accessibles publiquement.
+- Les erreurs et modifications sensibles sont traçables.
+
+## **25. Évolutions futures**
+
+Une fois la version initiale stabilisée, le projet pourra évoluer vers :
+
+- Une application Android et iOS.
+- Un espace de formation.
+- Une bibliothèque numérique de manuscrits.
+- Un assistant conversationnel pédagogique.
+- Une recherche documentaire avancée.
+- Des comptes institutionnels.
+- Des espaces privés pour les chercheurs.
+- Un système de publication d'enseignements.
+- Une API publique limitée aux données autorisées.
+- Des fonctionnalités multilingues plus avancées.
+
+Il faudra néanmoins maintenir une séparation entre le moteur de calcul, les données documentaires et les interprétations.
+
+## **26. Gouvernance et précautions importantes**
+
+Le projet touche à des pratiques culturelles et spirituelles. Il faut donc prévoir dès le départ :
+
+1. Le consentement de Seydina pour enregistrer, publier ou diffuser ses enseignements.
+2. La distinction entre ses explications personnelles et les références historiques.
+3. La possibilité de corriger les erreurs sans effacer les anciennes versions.
+4. La protection des informations personnelles.
+5. L'absence de promesses de résultats surnaturels, médicaux, financiers ou personnels.
+6. La présentation des Zikr et aumônes comme des correspondances communiquées dans cette méthode, et non comme des obligations religieuses universelles.
+7. Une politique de confidentialité adaptée au Sénégal et aux exigences applicables de protection des données personnelles.
+
+# **27. Décisions techniques finales recommandées**
+
+## **Configuration cible**
+
+Nom du produit
+
+**Sunu Poids Mystique**
+
+Architecture
+
+**Monorepo fullstack**
+
+Frontend
+
+**React + TypeScript**
+
+Backend
+
+**Django REST Framework**
+
+Base de données
+
+**PostgreSQL**
+
+Design
+
+**Premium Dark / Light**
+
+Langue initiale
+
+**Français**
+
+Support linguistique
+
+**Arabe / Wolof évolutif**
+
+Déploiement
+
+**Docker + Nginx**
+
+Méthode de développement
+
+**Lots validés et versionnés**
+
+# **28. Mon conseil : comment commencer réellement**
+
+Je déconseille de demander à un agent de développement de construire les douze modules en une seule opération.
+
+La meilleure approche est de commencer par un socle parfaitement maîtrisé :
+
+- Le référentiel Abjad maghrébin.
+- Le moteur de calcul.
+- Les quatre éléments.
+- Les correspondances.
+- L'authentification.
+- L'historique des analyses.
+
+Ensuite, nous ajouterons les fonctionnalités documentaires, administratives et avancées.
+
+**Le moteur de calcul doit être indépendant du frontend.** Ainsi, une future application mobile pourra utiliser exactement les mêmes règles et les mêmes résultats que la plateforme web.
+
+## **29. Première étape : arbitrage de l'environnement de développement**
+
+Avant de lancer la construction, il reste une décision technique importante : choisir l'environnement de départ.
+
+**1. Où souhaitez-vous développer ?**
+
+VS Code sur Windows 11 — développement local.
+
+Environnement cloud (GitHub Codespaces ou équivalent).
+
+Hybride : local, GitHub et cloud.
+
+**2. Quelle stratégie d'hébergement ?**
+
+Architecture hybride évolutive.
+
+VPS personnel avec Docker.
+
+Services cloud managés.
+
+Installation locale uniquement au départ.
+
+**3. Quel type de produit souhaitez-vous livrer en premier ?**
+
+Application web responsive + PWA.
+
+Application web uniquement.
+
+Application Windows de bureau.
+
+Web, mobile et desktop à terme.
+
+**Autres exigences**
+
+Projet indépendant, avec contrôle du code source et possibilité de déploiement progressif.
+
+Valider et préparer le démarrage
+
+**Résultat recherché :** construire une véritable plateforme numérique de référence pour la méthode de Seydina Fall, fiable dans ses calculs, fidèle à ses enseignements, sécurisée dans ses données et suffisamment évolutive pour accompagner le projet sur le long terme.
