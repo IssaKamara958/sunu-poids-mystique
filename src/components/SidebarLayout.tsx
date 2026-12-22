@@ -148,12 +148,12 @@ export const SidebarLayout: React.FC<Props> = ({
   children,
 }) => {
   const currentNav = NAV_ITEMS.find((n) => n.id === activeRoute) || NAV_ITEMS[0];
-  const groups: NavGroup[] = [
-    'Souscriptions',
-    'Travail',
-    'Référentiels',
-    'Gouvernance',
-  ];
+  const visibleItems = isAdminAuthenticated
+    ? NAV_ITEMS
+    : NAV_ITEMS.filter((item) => item.id === 'subscriptions' || item.id === 'tracking');
+  const groups: NavGroup[] = isAdminAuthenticated
+    ? ['Souscriptions', 'Travail', 'Référentiels', 'Gouvernance']
+    : ['Souscriptions'];
 
   const handleNavClick = (id: NavRoute) => {
     onNavigate(id);
@@ -187,12 +187,16 @@ export const SidebarLayout: React.FC<Props> = ({
         {groups.map((group) => (
           <div key={group}>
             <div className="px-3 mb-2 text-[11px] font-medium tracking-wider text-[#92AA9D]">
-              {group}
+              {isAdminAuthenticated ? group : 'Tableau de bord'}
             </div>
             <div className="space-y-1">
-              {NAV_ITEMS.filter((item) => item.group === group).map((item) => {
+              {visibleItems.filter((item) => item.group === group).map((item) => {
                 const Icon = item.icon;
                 const active = activeRoute === item.id;
+                const displayLabel =
+                  !isAdminAuthenticated && item.id === 'tracking'
+                    ? 'Suivre ma demande'
+                    : item.label;
                 return (
                   <button
                     key={item.id}
@@ -209,7 +213,7 @@ export const SidebarLayout: React.FC<Props> = ({
                         active ? 'text-[#D4AF37]' : 'text-[#8FA89B]'
                       }`}
                     />
-                    <span className="truncate">{item.label}</span>
+                    <span className="truncate">{displayLabel}</span>
                   </button>
                 );
               })}
@@ -218,7 +222,7 @@ export const SidebarLayout: React.FC<Props> = ({
         ))}
       </nav>
 
-      {/* Active session summary */}
+      {/* Active session summary / discreet super admin access */}
       <div className="px-4 py-4 border-t border-[#C9A23F]/20">
         <button
           type="button"
@@ -226,10 +230,10 @@ export const SidebarLayout: React.FC<Props> = ({
           className="w-full text-left rounded-lg px-3 py-2.5 hover:bg-[#0D3825] transition-colors cursor-pointer"
         >
           <div className="text-xs font-medium text-[#F0EDE4] truncate">
-            {isAdminAuthenticated ? currentUserName : 'Espace public'}
+            {isAdminAuthenticated ? currentUserName : 'Seydina Fall'}
           </div>
           <div className="text-[11px] text-[#B7C7BE] truncate">
-            {isAdminAuthenticated ? 'Session privée active' : 'Accès privé Seydina Fall'}
+            {isAdminAuthenticated ? 'Super admin connecté' : 'Connexion super admin'}
           </div>
         </button>
       </div>

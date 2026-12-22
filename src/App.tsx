@@ -24,13 +24,15 @@ import { DocumentsPage } from './pages/DocumentsPage.tsx';
 import { AdminPage } from './pages/AdminPage.tsx';
 import { applyRouteSeo, getInitialRouteFromUrl } from './utils/seo.ts';
 
-export default function App() {
-  const [activeRoute, setActiveRoute] = useState<NavRoute>(() => getInitialRouteFromUrl());
-  const [mobileOpen, setMobileOpen] = useState(false);
+const PUBLIC_ROUTES = new Set<NavRoute>(['subscriptions', 'tracking', 'admin']);
 
-  useEffect(() => {
-    applyRouteSeo(activeRoute);
-  }, [activeRoute]);
+export default function App() {
+  // Public visitors may only land on subscriptions, tracking, or the super-admin login gate
+  const [activeRoute, setActiveRoute] = useState<NavRoute>(() => {
+    const initial = getInitialRouteFromUrl();
+    return PUBLIC_ROUTES.has(initial) ? initial : 'subscriptions';
+  });
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   // Dual Theme: Neural Dark / Heritage Light
   const [isDark, setIsDark] = useState<boolean>(() => {
@@ -55,17 +57,42 @@ export default function App() {
     }
   }, [isDark]);
 
-  // Admin session token lives strictly in React memory (never localStorage/sessionStorage)
+  // Super Admin session token lives strictly in React memory (never localStorage/sessionStorage)
   const [adminToken, setAdminToken] = useState<string | null>(null);
   const [adminName, setAdminName] = useState<string>('Seydina Fall');
 
+  const isSuperAdmin = Boolean(adminToken);
+
   const session: ActiveSession = useMemo(
     () => ({
-      userName: adminToken ? adminName : 'Espace public',
-      role: adminToken ? 'SEYDINA_EXPERT' : 'READER',
+      userName: isSuperAdmin ? adminName : 'Visiteur',
+      role: isSuperAdmin ? 'SUPER_ADMIN' : 'READER',
       adminToken,
     }),
-    [adminToken, adminName]
+    [isSuperAdmin, adminName, adminToken]
+  );
+
+  // Guard: never allow unauthenticated visitors onto internal behind-the-scenes routes
+  useEffect(() => {
+    if (!isSuperAdmin && !PUBLIC_ROUTES.has(activeRoute)) {
+      setActiveRoute('subscriptions');
+    }
+  }, [isSuperAdmin, activeRoute]);
+
+  useEffect(() => {
+    const safeRoute = isSuperAdmin || PUBLIC_ROUTES.has(activeRoute) ? activeRoute : 'subscriptions';
+    applyRouteSeo(safeRoute);
+  }, [activeRoute, isSuperAdmin]);
+
+  const handleNavigate = useCallback(
+    (route: NavRoute) => {
+      if (!isSuperAdmin && !PUBLIC_ROUTES.has(route)) {
+        setActiveRoute('subscriptions');
+        return;
+      }
+      setActiveRoute(route);
+    },
+    [isSuperAdmin]
   );
 
   const [roles, setRoles] = useState<RoleDefinition[]>(Object.values(ROLE_DEFINITIONS));
@@ -75,7 +102,7 @@ export default function App() {
   const [elements, setElements] = useState<ElementCorrespondence[]>([]);
   const [analyses, setAnalyses] = useState<AnalysisRecord[]>([]);
   const [articles, setArticles] = useState<KnowledgeArticle[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loadingAdminData, setLoadingAdminData] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   // Cross-page selections
@@ -91,10 +118,9 @@ export default function App() {
   });
 
   const currentRole: RoleDefinition = useMemo(() => {
-    const base = roles.find((r) => r.code === session.role) || ROLE_DEFINITIONS[session.role];
-    if (!adminToken) {
+    if (!isSuperAdmin) {
       return {
-        ...base,
+        ...ROLE_DEFINITIONS.READER,
         label: 'Visiteur',
         canCreateAnalysis: false,
         canEditAbjad: false,
@@ -105,10 +131,26 @@ export default function App() {
         canManageBackups: false,
       };
     }
-    return base;
-  }, [roles, session.role, adminToken]);
+    return roles.find((r) => r.code === 'SUPER_ADMIN') || ROLE_DEFINITIONS.SUPER_ADMIN;
+  }, [roles, isSuperAdmin]);
 
+  // Fetch behind-the-scenes workspace data ONLY when Seydina Fall is authenticated
   const refreshAll = useCallback(async () => {
+    if (!adminToken) {
+      setMetrics(null);
+      setActiveVersion(null);
+      setVersions([]);
+      setElements([]);
+      setAnalyses([]);
+      setArticles([]);
+      setSelectedAnalysis(null);
+      setReportAnalysis(null);
+      setLoadError(null);
+      setLoadingAdminData(false);
+      return;
+    }
+
+    setLoadingAdminData(true);
     setLoadError(null);
     try {
       const [rolesRes, dashRes, abjadRes, elemRes, analRes, knowRes] = await Promise.all([
@@ -129,25 +171,28 @@ export default function App() {
     } catch (err) {
       setLoadError((err as Error).message);
     } finally {
-      setLoading(false);
+      setLoadingAdminData(false);
     }
-  }, [session]);
+  }, [adminToken, session]);
 
   useEffect(() => {
     void refreshAll();
   }, [refreshAll]);
 
   const handleOpenReport = (record: AnalysisRecord) => {
+    if (!isSuperAdmin) return;
     setReportAnalysis(record);
     setActiveRoute('documents');
   };
 
   const handleQuickTestWord = (arabic: string, name: string) => {
+    if (!isSuperAdmin) return;
     setQuickWord({ arabic, name });
     setActiveRoute('new-analysis');
   };
 
   const handleSelectAnalysisFromDashboard = (record: AnalysisRecord) => {
+    if (!isSuperAdmin) return;
     setSelectedAnalysis(record);
     setActiveRoute('history');
   };
@@ -162,26 +207,28 @@ export default function App() {
   const handleAdminLogin = (token: string, name: string) => {
     setAdminToken(token);
     setAdminName(name || 'Seydina Fall');
+    setActiveRoute('admin');
   };
 
   const handleAdminLogout = () => {
     setAdminToken(null);
+    setActiveRoute('subscriptions');
   };
 
   return (
     <>
       <SidebarLayout
         activeRoute={activeRoute}
-        onNavigate={setActiveRoute}
+        onNavigate={handleNavigate}
         isDark={isDark}
         onToggleTheme={() => setIsDark((d) => !d)}
         mobileOpen={mobileOpen}
         setMobileOpen={setMobileOpen}
         currentUserName={session.userName}
         currentRole={currentRole}
-        isAdminAuthenticated={Boolean(adminToken)}
+        isAdminAuthenticated={isSuperAdmin}
       >
-        {loadError && (
+        {isSuperAdmin && loadError && (
           <div className="mb-6 rounded-xl border border-[#B91C1C]/35 bg-[#FEF2F2] dark:bg-[#3A1212] p-4 text-sm text-[#991B1B] dark:text-[#FCA5A5] flex items-center justify-between gap-4">
             <span>Impossible de joindre l’API : {loadError}</span>
             <button
@@ -194,114 +241,120 @@ export default function App() {
           </div>
         )}
 
-        {loading ? (
-          <div className="space-y-6 animate-pulse">
-            <div className="h-52 rounded-xl bg-[#EAE2D1] dark:bg-[#13261E]" />
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="h-24 rounded-xl bg-[#EAE2D1] dark:bg-[#13261E]" />
-              ))}
+        {/* Public & Subscriber Views */}
+        {activeRoute === 'subscriptions' && (
+          <SubscriptionsPage onGoToTracking={handleGoToTracking} />
+        )}
+
+        {activeRoute === 'tracking' && (
+          <TrackingPage
+            prefillId={trackingPrefill.id}
+            prefillCode={trackingPrefill.code}
+          />
+        )}
+
+        {activeRoute === 'admin' && (
+          <AdminPage
+            session={session}
+            onAdminLogin={handleAdminLogin}
+            onAdminLogout={handleAdminLogout}
+            onRefreshAll={refreshAll}
+          />
+        )}
+
+        {/* Super Admin Exclusive Behind-the-Scenes Views */}
+        {isSuperAdmin && !PUBLIC_ROUTES.has(activeRoute) && (
+          loadingAdminData ? (
+            <div className="space-y-6 animate-pulse">
+              <div className="h-52 rounded-xl bg-[#EAE2D1] dark:bg-[#13261E]" />
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                {[1, 2, 3, 4].map((i) => (
+                  <div key={i} className="h-24 rounded-xl bg-[#EAE2D1] dark:bg-[#13261E]" />
+                ))}
+              </div>
+              <div className="h-64 rounded-xl bg-[#EAE2D1] dark:bg-[#13261E]" />
             </div>
-            <div className="h-64 rounded-xl bg-[#EAE2D1] dark:bg-[#13261E]" />
-          </div>
-        ) : (
-          <>
-            {activeRoute === 'subscriptions' && (
-              <SubscriptionsPage onGoToTracking={handleGoToTracking} />
-            )}
+          ) : (
+            <>
+              {activeRoute === 'dashboard' && (
+                <DashboardPage
+                  metrics={metrics}
+                  elements={elements}
+                  analyses={analyses}
+                  onNavigate={handleNavigate}
+                  onSelectAnalysis={handleSelectAnalysisFromDashboard}
+                  onOpenReport={handleOpenReport}
+                  onQuickTestWord={handleQuickTestWord}
+                />
+              )}
 
-            {activeRoute === 'tracking' && (
-              <TrackingPage
-                prefillId={trackingPrefill.id}
-                prefillCode={trackingPrefill.code}
-              />
-            )}
+              {activeRoute === 'new-analysis' && (
+                <NewAnalysisPage
+                  session={session}
+                  currentRole={currentRole}
+                  activeVersion={activeVersion}
+                  elements={elements}
+                  initialArabic={quickWord.arabic}
+                  initialName={quickWord.name}
+                  onSaved={() => void refreshAll()}
+                  onOpenReport={handleOpenReport}
+                />
+              )}
 
-            {activeRoute === 'dashboard' && (
-              <DashboardPage
-                metrics={metrics}
-                elements={elements}
-                analyses={analyses}
-                onNavigate={setActiveRoute}
-                onSelectAnalysis={handleSelectAnalysisFromDashboard}
-                onOpenReport={handleOpenReport}
-                onQuickTestWord={handleQuickTestWord}
-              />
-            )}
+              {activeRoute === 'history' && (
+                <HistoryPage
+                  session={session}
+                  currentRole={currentRole}
+                  analyses={analyses}
+                  selectedAnalysis={selectedAnalysis}
+                  onSelectAnalysis={setSelectedAnalysis}
+                  onRefresh={refreshAll}
+                  onOpenReport={handleOpenReport}
+                />
+              )}
 
-            {activeRoute === 'new-analysis' && (
-              <NewAnalysisPage
-                session={session}
-                currentRole={currentRole}
-                activeVersion={activeVersion}
-                elements={elements}
-                initialArabic={quickWord.arabic}
-                initialName={quickWord.name}
-                onSaved={() => void refreshAll()}
-                onOpenReport={handleOpenReport}
-              />
-            )}
+              {activeRoute === 'abjad' && (
+                <AbjadPage
+                  session={session}
+                  currentRole={currentRole}
+                  activeVersion={activeVersion}
+                  versions={versions}
+                  onRefresh={refreshAll}
+                />
+              )}
 
-            {activeRoute === 'history' && (
-              <HistoryPage
-                session={session}
-                currentRole={currentRole}
-                analyses={analyses}
-                selectedAnalysis={selectedAnalysis}
-                onSelectAnalysis={setSelectedAnalysis}
-                onRefresh={refreshAll}
-                onOpenReport={handleOpenReport}
-              />
-            )}
+              {activeRoute === 'elements' && (
+                <ElementsPage
+                  session={session}
+                  currentRole={currentRole}
+                  elements={elements}
+                  onRefresh={refreshAll}
+                />
+              )}
 
-            {activeRoute === 'abjad' && (
-              <AbjadPage
-                session={session}
-                currentRole={currentRole}
-                activeVersion={activeVersion}
-                versions={versions}
-                onRefresh={refreshAll}
-              />
-            )}
+              {activeRoute === 'compatibility' && (
+                <CompatibilityGridPage adminToken={adminToken} />
+              )}
 
-            {activeRoute === 'elements' && (
-              <ElementsPage
-                session={session}
-                currentRole={currentRole}
-                elements={elements}
-                onRefresh={refreshAll}
-              />
-            )}
+              {activeRoute === 'library' && (
+                <LibraryPage
+                  session={session}
+                  currentRole={currentRole}
+                  articles={articles}
+                  onRefresh={refreshAll}
+                />
+              )}
 
-            {activeRoute === 'compatibility' && <CompatibilityGridPage />}
-
-            {activeRoute === 'library' && (
-              <LibraryPage
-                session={session}
-                currentRole={currentRole}
-                articles={articles}
-                onRefresh={refreshAll}
-              />
-            )}
-
-            {activeRoute === 'documents' && (
-              <DocumentsPage
-                analyses={analyses}
-                activeVersion={activeVersion}
-                elements={elements}
-                initialReportAnalysis={reportAnalysis}
-              />
-            )}
-
-            {activeRoute === 'admin' && (
-              <AdminPage
-                session={session}
-                onAdminLogin={handleAdminLogin}
-                onAdminLogout={handleAdminLogout}
-                onRefreshAll={refreshAll}
-              />
-            )}
-          </>
+              {activeRoute === 'documents' && (
+                <DocumentsPage
+                  analyses={analyses}
+                  activeVersion={activeVersion}
+                  elements={elements}
+                  initialReportAnalysis={reportAnalysis}
+                />
+              )}
+            </>
+          )
         )}
       </SidebarLayout>
 

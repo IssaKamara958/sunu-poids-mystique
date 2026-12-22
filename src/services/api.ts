@@ -180,9 +180,11 @@ export const api = {
     return handleResponse<{ request: PrivacyRequest }>(res);
   },
 
-  // --- Public Compatibility Rules ---
-  async getPublicCompatibilityRules() {
-    const res = await fetch('/api/v1/compatibility/rules');
+  // --- Compatibility Rules (Super Admin only) ---
+  async getPublicCompatibilityRules(token?: string | null) {
+    const res = await fetch('/api/v1/compatibility/rules', {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
     return handleResponse<{ version: string; rules: CompatibilityRule[] }>(res);
   },
 

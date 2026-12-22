@@ -463,19 +463,19 @@ async function startServer() {
     res.json({ status: 'ok', service: 'Sunu Poids Mystique API', version: '2.0.0' });
   });
 
-  api.get('/roles', (_req, res) => {
-    // Public metadata only (never expose admin email list or personal data)
+  // --- Super Admin Only: Roles, Compatibility Rules & Pedagogical Dashboard ---
+  api.get('/roles', requireAdmin, (_req, res) => {
     res.json({ roles: Object.values(ROLE_DEFINITIONS) });
   });
 
-  api.get('/compatibility/rules', (_req, res) => {
+  api.get('/compatibility/rules', requireAdmin, (_req, res) => {
     res.json({
       version: store.compatibilityRulesVersion,
       rules: store.compatibilityRules.filter((r) => r.active),
     });
   });
 
-  api.get('/dashboard', (_req, res) => {
+  api.get('/dashboard', requireAdmin, (_req, res) => {
     // Public pedagogical stats only — never exposes personal dossiers or identities
     const active = store.analyses.filter((a) => !a.deleted);
     const todayStr = new Date().toISOString().slice(0, 10);
@@ -1325,15 +1325,15 @@ async function startServer() {
     res.json({ request: found });
   });
 
-  // --- Abjad Reference & Versions ---
-  api.get('/abjad', (_req, res) => {
+  // --- Abjad Reference & Versions (Super Admin Only) ---
+  api.get('/abjad', requireAdmin, (_req, res) => {
     res.json({
       activeVersion: getActiveVersion(store),
       versions: store.abjadVersions,
     });
   });
 
-  api.get('/abjad/letters', (req, res) => {
+  api.get('/abjad/letters', requireAdmin, (req, res) => {
     const versionParam = typeof req.query.version === 'string' ? req.query.version : '';
     const target = versionParam
       ? store.abjadVersions.find((v) => v.version === versionParam)
@@ -1432,13 +1432,13 @@ async function startServer() {
     res.json({ activeVersion: target, versions: store.abjadVersions });
   });
 
-  // --- Transcription & Calculation (Pedagogical workbench) ---
-  api.post('/transcriptions/propose', (req, res) => {
+  // --- Transcription & Calculation (Super Admin Only) ---
+  api.post('/transcriptions/propose', requireAdmin, (req, res) => {
     const input = String(req.body?.text || '');
     res.json(proposeArabicTranscription(input));
   });
 
-  api.post('/calculate', (req, res) => {
+  api.post('/calculate', requireAdmin, (req, res) => {
     const arabicText = String(req.body?.arabic_text || req.body?.arabicText || '');
     const versionParam = req.body?.abjad_version || req.body?.abjadVersion;
     const systemMode = req.body?.system_mode === 'mashriqi' ? 'mashriqi' : 'maghrebi';
@@ -1471,13 +1471,9 @@ async function startServer() {
     }
   });
 
-  // --- Analyses CRUD (public pedagogical reference examples readable; mutations protected) ---
-  api.get('/analyses', (req, res) => {
-    const isAdmin = Boolean(getValidAdminSession(req));
-    const list = isAdmin
-      ? store.analyses
-      : store.analyses.filter((a) => !a.deleted && a.isReferenceExample);
-    res.json({ analyses: list });
+  // --- Analyses CRUD (Super Admin Only) ---
+  api.get('/analyses', requireAdmin, (_req, res) => {
+    res.json({ analyses: store.analyses });
   });
 
   api.post('/analyses', requireAdmin, (req, res) => {
@@ -1690,8 +1686,8 @@ async function startServer() {
     res.json(found);
   });
 
-  // --- Elements & Correspondences ---
-  api.get('/elements', (_req, res) => {
+  // --- Elements & Correspondences (Super Admin Only) ---
+  api.get('/elements', requireAdmin, (_req, res) => {
     res.json({ elements: store.elements });
   });
 
@@ -1750,13 +1746,9 @@ async function startServer() {
     res.json({ element: updated, elements: store.elements });
   });
 
-  // --- Knowledge Library ---
-  api.get('/knowledge', (req, res) => {
-    const isAdmin = Boolean(getValidAdminSession(req));
-    const list = isAdmin
-      ? store.articles
-      : store.articles.filter((a) => a.status === 'PUBLIE');
-    res.json({ articles: list });
+  // --- Knowledge Library (Super Admin Only) ---
+  api.get('/knowledge', requireAdmin, (_req, res) => {
+    res.json({ articles: store.articles });
   });
 
   api.post('/knowledge', requireAdmin, (req, res) => {
@@ -1850,7 +1842,7 @@ async function startServer() {
     res.json({ auditLogs: store.auditLogs });
   });
 
-  api.get('/tests', (_req, res) => {
+  api.get('/tests', requireAdmin, (_req, res) => {
     const active = getActiveVersion(store);
     const abjadTests = runReferenceTests(active.letters, store.elements);
     const compatTests = buildCompatibilityTests(store);
@@ -1947,13 +1939,22 @@ async function startServer() {
     const baseUrl = resolveBaseUrl(req);
     res.type('text/plain').send(
       [
-        '# Sunu Poids Mystique — Politique d\'indexation',
+        "# Sunu Poids Mystique — Politique d'indexation",
         'User-agent: *',
         'Allow: /',
+        'Allow: /?page=subscriptions',
         'Disallow: /api/',
         'Disallow: /data/',
         'Disallow: /?page=tracking',
         'Disallow: /?page=admin',
+        'Disallow: /?page=dashboard',
+        'Disallow: /?page=new-analysis',
+        'Disallow: /?page=history',
+        'Disallow: /?page=abjad',
+        'Disallow: /?page=elements',
+        'Disallow: /?page=compatibility',
+        'Disallow: /?page=library',
+        'Disallow: /?page=documents',
         `Sitemap: ${baseUrl}/sitemap.xml`,
         '',
       ].join('\n')
@@ -1966,12 +1967,6 @@ async function startServer() {
     const urls = [
       { loc: `${baseUrl}/`, changefreq: 'weekly', priority: '1.0' },
       { loc: `${baseUrl}/?page=subscriptions`, changefreq: 'weekly', priority: '0.95' },
-      { loc: `${baseUrl}/?page=compatibility`, changefreq: 'monthly', priority: '0.90' },
-      { loc: `${baseUrl}/?page=abjad`, changefreq: 'monthly', priority: '0.85' },
-      { loc: `${baseUrl}/?page=elements`, changefreq: 'monthly', priority: '0.85' },
-      { loc: `${baseUrl}/?page=new-analysis`, changefreq: 'monthly', priority: '0.80' },
-      { loc: `${baseUrl}/?page=library`, changefreq: 'weekly', priority: '0.80' },
-      { loc: `${baseUrl}/?page=dashboard`, changefreq: 'weekly', priority: '0.70' },
     ];
     const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
       .map(

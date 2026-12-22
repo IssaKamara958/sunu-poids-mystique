@@ -1,7 +1,16 @@
 # Sunu Poids Mystique — Politique d'indexation robots.txt
 User-agent: *
 Allow: /
+Allow: /?page=subscriptions
 Disallow: /api/
 Disallow: /data/
 Disallow: /?page=tracking
 Disallow: /?page=admin
+Disallow: /?page=dashboard
+Disallow: /?page=new-analysis
+Disallow: /?page=history
+Disallow: /?page=abjad
+Disallow: /?page=elements
+Disallow: /?page=compatibility
+Disallow: /?page=library
+Disallow: /?page=documents

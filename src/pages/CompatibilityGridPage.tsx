@@ -18,16 +18,21 @@ const StatusIcon: React.FC<{ status: CompatibilityStatus }> = ({ status }) => {
   }
 };
 
-export const CompatibilityGridPage: React.FC = () => {
+interface Props {
+  adminToken?: string | null;
+}
+
+export const CompatibilityGridPage: React.FC<Props> = ({ adminToken = null }) => {
   const [version, setVersion] = useState('compat-v1');
   const [rules, setRules] = useState<CompatibilityRule[]>([]);
 
   useEffect(() => {
-    void api.getPublicCompatibilityRules().then((res) => {
+    if (!adminToken) return;
+    void api.getPublicCompatibilityRules(adminToken).then((res) => {
       setVersion(res.version);
       setRules(res.rules);
     });
-  }, []);
+  }, [adminToken]);
 
   return (
     <div className="space-y-6">

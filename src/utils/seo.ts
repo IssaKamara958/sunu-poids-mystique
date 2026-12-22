@@ -23,63 +23,55 @@ export const ROUTE_SEO: Record<NavRoute, RouteSeoConfig> = {
     indexable: false,
   },
   dashboard: {
-    title: 'Tableau de bord — Sunu Poids Mystique',
-    description:
-      'Vue d’ensemble de la méthode Abjad maghrébine : exemples vérifiés, répartition des quatre éléments et accès rapide aux analyses.',
-    robots: 'index, follow, max-image-preview:large, max-snippet:-1',
-    indexable: true,
+    title: 'Tableau de bord interne — Sunu Poids Mystique',
+    description: 'Espace interne réservé au super administrateur Seydina Fall.',
+    robots: 'noindex, nofollow',
+    indexable: false,
   },
   'new-analysis': {
-    title: 'Calculateur Abjad Maghrébin — Sunu Poids Mystique',
-    description:
-      'Calculez instantanément le poids mystique d’un prénom ou mot arabe avec décomposition lettre par lettre, reste modulo 4 et comparateur de graphies.',
-    robots: 'index, follow, max-image-preview:large, max-snippet:-1',
-    indexable: true,
+    title: 'Calculateur Abjad interne — Sunu Poids Mystique',
+    description: 'Espace de calcul réservé au super administrateur Seydina Fall.',
+    robots: 'noindex, nofollow',
+    indexable: false,
   },
   history: {
-    title: 'Exemples & Analyses — Sunu Poids Mystique',
-    description:
-      'Consultez les analyses de référence vérifiées en Abjad maghrébin (Nour, Bab, Ali, Kitab, Shams = 1 340) et leurs fiches détaillées.',
-    robots: 'index, follow, max-image-preview:large, max-snippet:-1',
-    indexable: true,
+    title: 'Historique interne — Sunu Poids Mystique',
+    description: 'Historique réservé au super administrateur Seydina Fall.',
+    robots: 'noindex, nofollow',
+    indexable: false,
   },
   abjad: {
-    title: 'Alphabet Abjad Maghrébin (28 lettres) — Sunu Poids Mystique',
-    description:
-      'Tableau officiel des 28 lettres arabes selon la numérotation Abjad maghrébine et comparatif direct avec l’ordre machriqi.',
-    robots: 'index, follow, max-image-preview:large, max-snippet:-1',
-    indexable: true,
+    title: 'Alphabet Abjad interne — Sunu Poids Mystique',
+    description: 'Référentiel interne réservé au super administrateur Seydina Fall.',
+    robots: 'noindex, nofollow',
+    indexable: false,
   },
   elements: {
-    title: 'Les Quatre Éléments — Sunu Poids Mystique',
-    description:
-      'Correspondances traditionnelles des restes 0 à 3 : Terre (Marron/Noir), Feu (Rouge), Air (Jaune/Ciel/Bleu) et Eau (Blanc/Vert).',
-    robots: 'index, follow, max-image-preview:large, max-snippet:-1',
-    indexable: true,
+    title: 'Quatre éléments interne — Sunu Poids Mystique',
+    description: 'Correspondances internes réservées au super administrateur Seydina Fall.',
+    robots: 'noindex, nofollow',
+    indexable: false,
   },
   compatibility: {
-    title: 'Compatibilité des Couples — Sunu Poids Mystique',
-    description:
-      'Grille officielle de compatibilité entre les quatre éléments selon Seydina Fall, incluant Feu + Feu en vigilance et Feu + Eau non compatible.',
-    robots: 'index, follow, max-image-preview:large, max-snippet:-1',
-    indexable: true,
+    title: 'Compatibilité interne — Sunu Poids Mystique',
+    description: 'Grille de compatibilité réservée au super administrateur Seydina Fall.',
+    robots: 'noindex, nofollow',
+    indexable: false,
   },
   library: {
-    title: 'Bibliothèque & Enseignements — Sunu Poids Mystique',
-    description:
-      'Articles de référence sur le calcul Abjad maghrébin, la translittération arabe, les quatre éléments et les règles de normalisation.',
-    robots: 'index, follow, max-image-preview:large, max-snippet:-1',
-    indexable: true,
+    title: 'Bibliothèque interne — Sunu Poids Mystique',
+    description: 'Bibliothèque interne réservée au super administrateur Seydina Fall.',
+    robots: 'noindex, nofollow',
+    indexable: false,
   },
   documents: {
-    title: 'Documents & Rapports A4 — Sunu Poids Mystique',
-    description:
-      'Générez et imprimez vos rapports A4 officiels Sunu Poids Mystique avec décomposition Abjad et correspondances traditionnelles.',
-    robots: 'index, follow, max-image-preview:large, max-snippet:-1',
-    indexable: true,
+    title: 'Documents A4 interne — Sunu Poids Mystique',
+    description: 'Rapports A4 réservés au super administrateur Seydina Fall.',
+    robots: 'noindex, nofollow',
+    indexable: false,
   },
   admin: {
-    title: 'Espace privé Seydina Fall — Sunu Poids Mystique',
+    title: 'Connexion super admin — Sunu Poids Mystique',
     description:
       'Interface d’administration confidentielle réservée à Seydina Fall pour la validation des dossiers, transcriptions et règles.',
     robots: 'noindex, nofollow',
