@@ -73,6 +73,8 @@ export const api = {
     return handleResponse<{
       configured: boolean;
       envManaged: boolean;
+      envVarDetected?: boolean;
+      hasLocalHash?: boolean;
       authenticated: boolean;
       adminName: string;
       adminEmail: string;

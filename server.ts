@@ -531,11 +531,14 @@ async function startServer() {
   // --- Admin Auth (Exclusive to Seydina Fall: fallfatima001@gmail.com) ---
   api.get('/admin/auth/status', (req, res) => {
     const envPass = (process.env.ADMIN_PASSCODE || '').trim();
-    const configured = Boolean(envPass) || Boolean(store.adminAuth.passwordHash);
+    const hasLocalHash = Boolean(store.adminAuth.passwordHash);
+    const configured = hasLocalHash || Boolean(envPass);
     const session = getValidAdminSession(req);
     res.json({
       configured,
-      envManaged: Boolean(envPass),
+      envManaged: Boolean(envPass) && !hasLocalHash,
+      envVarDetected: Boolean(envPass),
+      hasLocalHash,
       authenticated: Boolean(session),
       adminName: store.adminAuth.name,
       adminEmail: store.adminAuth.email,
@@ -636,9 +639,10 @@ async function startServer() {
     }
 
     const emailMatch = email === store.adminAuth.email.toLowerCase();
-    const passOk = envPass
-      ? verifyPlainSecret(password, envPass)
-      : verifySecretHash(password, store.adminAuth.passwordHash);
+    // Local rotated scrypt hash takes precedence once set; ADMIN_PASSCODE serves as bootstrap/fallback
+    const passOk = store.adminAuth.passwordHash
+      ? verifySecretHash(password, store.adminAuth.passwordHash)
+      : Boolean(envPass) && verifyPlainSecret(password, envPass);
 
     if (!emailMatch || !passOk) {
       recordFailure(rlKey, 15 * 60 * 1000);
@@ -715,15 +719,12 @@ async function startServer() {
 
   api.post('/admin/auth/change-password', requireAdmin, (req, res) => {
     const envPass = (process.env.ADMIN_PASSCODE || '').trim();
-    if (envPass) {
-      res.status(400).json({
-        error: 'Le mot de passe est actuellement géré par la variable d’environnement ADMIN_PASSCODE.',
-      });
-      return;
-    }
     const current = String(req.body?.currentPassword || '');
     const nextPw = String(req.body?.newPassword || '');
-    if (!verifySecretHash(current, store.adminAuth.passwordHash)) {
+    const currentOk = store.adminAuth.passwordHash
+      ? verifySecretHash(current, store.adminAuth.passwordHash)
+      : Boolean(envPass) && verifyPlainSecret(current, envPass);
+    if (!currentOk) {
       res.status(401).json({ error: 'Mot de passe actuel incorrect.' });
       return;
     }
@@ -738,13 +739,13 @@ async function startServer() {
     appendAudit(
       store,
       store.adminAuth.name,
-      'SEYDINA_EXPERT',
+      'SUPER_ADMIN',
       'CHANGEMENT_MOT_DE_PASSE',
       'Sécurité',
-      'Ancien hash',
-      'Nouveau hash scrypt',
+      'Ancien mot de passe',
+      'Nouvelle empreinte scrypt enregistrée',
       'SUCCES',
-      'Rotation du mot de passe administrateur.'
+      'Rotation du mot de passe super administrateur (ADMIN_PASSCODE) depuis Paramètres.'
     );
     saveStore(store);
     res.json({ updated: true });

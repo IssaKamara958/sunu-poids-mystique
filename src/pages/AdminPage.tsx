@@ -73,6 +73,8 @@ export const AdminPage: React.FC<Props> = ({
   const [authStatus, setAuthStatus] = useState<{
     configured: boolean;
     envManaged: boolean;
+    envVarDetected?: boolean;
+    hasLocalHash?: boolean;
     authenticated: boolean;
     adminName: string;
     adminEmail: string;
@@ -435,7 +437,12 @@ export const AdminPage: React.FC<Props> = ({
         newPassword: pwForm.next,
       });
       setPwForm({ current: '', next: '' });
-      setFeedback({ type: 'ok', text: 'Mot de passe administrateur mis à jour.' });
+      const refreshed = await api.getAdminAuthStatus(token);
+      setAuthStatus(refreshed);
+      setFeedback({
+        type: 'ok',
+        text: 'Mot de passe super administrateur (ADMIN_PASSCODE) mis à jour et chiffré.',
+      });
     } catch (err) {
       setFeedback({ type: 'err', text: (err as Error).message });
     }
@@ -920,33 +927,52 @@ export const AdminPage: React.FC<Props> = ({
               </div>
             </div>
 
-            {!authStatus?.envManaged && (
-              <form onSubmit={handleChangePassword} className="pt-4 border-t border-[#EAE2D1] dark:border-[#1B3127] space-y-3">
-                <div className="text-xs font-semibold">Modifier mon mot de passe</div>
-                <input
-                  type="password"
-                  required
-                  placeholder="Mot de passe actuel"
-                  value={pwForm.current}
-                  onChange={(e) => setPwForm({ ...pwForm, current: e.target.value })}
-                  className="w-full rounded-lg border border-[#D4C9B2] dark:border-[#244033] bg-[#F8F5EE] dark:bg-[#0A1712] px-3 py-2 text-xs"
-                />
-                <input
-                  type="password"
-                  required
-                  placeholder="Nouveau mot de passe (min. 10 car., lettres + chiffres)"
-                  value={pwForm.next}
-                  onChange={(e) => setPwForm({ ...pwForm, next: e.target.value })}
-                  className="w-full rounded-lg border border-[#D4C9B2] dark:border-[#244033] bg-[#F8F5EE] dark:bg-[#0A1712] px-3 py-2 text-xs"
-                />
-                <button
-                  type="submit"
-                  className="rounded-lg bg-[#073521] dark:bg-[#C9A23F] px-4 py-2 text-xs font-medium text-[#F8F5EE] dark:text-[#072417] cursor-pointer"
-                >
-                  Mettre à jour
-                </button>
-              </form>
-            )}
+            <form
+              onSubmit={handleChangePassword}
+              className="pt-4 border-t border-[#EAE2D1] dark:border-[#1B3127] space-y-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-xs font-semibold">
+                  Sécurité &amp; mot de passe (ADMIN_PASSCODE)
+                </div>
+                <span className="text-[11px] font-medium text-[#526058] dark:text-[#A3B4AB]">
+                  {authStatus?.hasLocalHash
+                    ? 'Empreinte locale active'
+                    : authStatus?.envVarDetected
+                      ? 'Variable serveur active'
+                      : 'Non configuré'}
+                </span>
+              </div>
+              <p className="text-[11px] leading-relaxed text-[#66736C] dark:text-[#98A9A0]">
+                Définissez ou changez ici le mot de passe super administrateur de Seydina Fall. Il
+                est enregistré uniquement sous forme d’empreinte sécurisée (scrypt), jamais en
+                clair dans le code ni dans Git.
+              </p>
+              <input
+                type="password"
+                required
+                autoComplete="current-password"
+                placeholder="Mot de passe actuel"
+                value={pwForm.current}
+                onChange={(e) => setPwForm({ ...pwForm, current: e.target.value })}
+                className="w-full rounded-lg border border-[#D4C9B2] dark:border-[#244033] bg-[#F8F5EE] dark:bg-[#0A1712] px-3 py-2 text-xs"
+              />
+              <input
+                type="password"
+                required
+                autoComplete="new-password"
+                placeholder="Nouveau mot de passe (min. 10 car., lettres + chiffres)"
+                value={pwForm.next}
+                onChange={(e) => setPwForm({ ...pwForm, next: e.target.value })}
+                className="w-full rounded-lg border border-[#D4C9B2] dark:border-[#244033] bg-[#F8F5EE] dark:bg-[#0A1712] px-3 py-2 text-xs"
+              />
+              <button
+                type="submit"
+                className="rounded-lg bg-[#073521] dark:bg-[#C9A23F] px-4 py-2 text-xs font-medium text-[#F8F5EE] dark:text-[#072417] cursor-pointer"
+              >
+                Mettre à jour ADMIN_PASSCODE
+              </button>
+            </form>
           </div>
 
           <div className="rounded-xl border border-[#DDD3BE] dark:border-[#1E352A] bg-[#FFFDF8] dark:bg-[#0F1F18] p-6 space-y-4">
