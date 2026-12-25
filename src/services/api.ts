@@ -102,14 +102,14 @@ export const api = {
     });
     return handleResponse<{
       configured: boolean;
-      envManaged: boolean;
+      envManaged?: boolean;
       envVarDetected?: boolean;
       hasLocalHash?: boolean;
       authenticated: boolean;
       adminName: string;
-      adminEmail: string;
-      whatsapp: string;
-      address: string;
+      adminEmail?: string;
+      whatsapp?: string;
+      address?: string;
       sessionIdleMinutes: number;
     }>(res);
   },
@@ -179,7 +179,6 @@ export const api = {
     });
     return handleResponse<{
       proposedArabic: string;
-      source: 'dictionnaire' | 'phonetique' | 'manuelle';
       passwordPreview: string;
     }>(res);
   },

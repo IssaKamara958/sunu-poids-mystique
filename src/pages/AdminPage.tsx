@@ -90,19 +90,19 @@ export const AdminPage: React.FC<Props> = ({
 
   const [authStatus, setAuthStatus] = useState<{
     configured: boolean;
-    envManaged: boolean;
+    envManaged?: boolean;
     envVarDetected?: boolean;
     hasLocalHash?: boolean;
     authenticated: boolean;
     adminName: string;
-    adminEmail: string;
-    whatsapp: string;
-    address: string;
+    adminEmail?: string;
+    whatsapp?: string;
+    address?: string;
     sessionIdleMinutes: number;
   } | null>(null);
 
   // Login / first-run claim state
-  const [loginEmail, setLoginEmail] = useState('fallfatima001@gmail.com');
+  const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showLoginPassword, setShowLoginPassword] = useState(false);
@@ -161,7 +161,7 @@ export const AdminPage: React.FC<Props> = ({
     AppSettings & { name: string; email: string }
   >({
     name: 'Seydina Fall',
-    email: 'fallfatima001@gmail.com',
+    email: '',
     officialPhone: '+221 76 464 64 97',
     whatsappPhone: '+221 76 464 64 97',
     waveEnabled: true,
@@ -439,6 +439,7 @@ export const AdminPage: React.FC<Props> = ({
               autoComplete="username"
               value={loginEmail}
               onChange={(e) => setLoginEmail(e.target.value)}
+              placeholder="Votre adresse e-mail administrateur"
               className="w-full rounded-lg border border-[#D4C9B2] dark:border-[#244033] bg-[#F8F5EE] dark:bg-[#0A1712] px-3 py-2.5 text-sm"
             />
           </div>
@@ -680,7 +681,7 @@ export const AdminPage: React.FC<Props> = ({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <div className="text-xs text-[#66736C] dark:text-[#98A9A0]">
-            Administration privée · {authStatus?.adminEmail || 'fallfatima001@gmail.com'}
+            Administration privée{authStatus?.adminEmail ? ` · ${authStatus.adminEmail}` : ''}
           </div>
           <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#14201A] dark:text-[#F4F1E8]">
             Centre de contrôle — Seydina Fall

@@ -56,7 +56,7 @@ export default defineConfig(({ mode }) => {
           name: 'Sunu Poids Mystique',
           short_name: 'Sunu Poids',
           description:
-            'Plateforme de référence pour la méthode Abjad maghrébine enseignée par Seydina Fall.',
+            'Analyses personnelles et compatibilité de couple confidentielles par Seydina Fall.',
           theme_color: '#073521',
           background_color: '#091410',
           display: 'standalone',

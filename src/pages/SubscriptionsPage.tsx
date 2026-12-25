@@ -98,7 +98,6 @@ export const SubscriptionsPage: React.FC<Props> = ({ onGoToTracking }) => {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [livePreview, setLivePreview] = useState<{
     proposedArabic: string;
-    source: 'dictionnaire' | 'phonetique' | 'manuelle';
     passwordPreview: string;
   } | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -365,8 +364,8 @@ export const SubscriptionsPage: React.FC<Props> = ({ onGoToTracking }) => {
                     Analyse personnelle immédiate
                   </h2>
                   <p className="mt-2 text-sm text-[#5E6C64] dark:text-[#A3B4AB] leading-relaxed">
-                    Obtenez tout de suite votre poids mystique (PM), le reste de la division par
-                    quatre, votre élément, vos couleurs, votre jour, votre Zikr et votre aumône.
+                    Obtenez tout de suite votre poids mystique (PM), votre élément, vos couleurs,
+                    votre jour, votre Zikr et votre aumône.
                   </p>
                 </div>
                 <ul className="space-y-1.5 text-xs text-[#44524B] dark:text-[#C0CCC5]">
@@ -395,13 +394,13 @@ export const SubscriptionsPage: React.FC<Props> = ({ onGoToTracking }) => {
                     Compatibilité de couple immédiate
                   </h2>
                   <p className="mt-2 text-sm text-[#5E6C64] dark:text-[#A3B4AB] leading-relaxed">
-                    Comparez instantanément les poids mystiques et éléments des deux partenaires
-                    selon la grille traditionnelle (avec forte vigilance pour Feu + Feu).
+                    Comparez instantanément les profils et les éléments des deux partenaires pour
+                    obtenir une lecture claire et confidentielle de votre compatibilité.
                   </p>
                 </div>
                 <ul className="space-y-1.5 text-xs text-[#44524B] dark:text-[#C0CCC5]">
-                  <li>· Calcul individuel des deux prénoms en une seule étape</li>
-                  <li>· Comparaison symétrique sans déduction automatique du sexe</li>
+                  <li>· Analyse individuelle des deux prénoms en une seule étape</li>
+                  <li>· Lecture de compatibilité claire et confidentielle</li>
                   <li>· Rapport commun imprimable accessible {publicInfo.trialDurationHours}h</li>
                 </ul>
               </div>
@@ -572,10 +571,6 @@ export const SubscriptionsPage: React.FC<Props> = ({ onGoToTracking }) => {
                   q: 'Comment fonctionne la réutilisation (Re-use) après 24h ?',
                   a: `Depuis la page Suivre ma demande, cliquez sur Re-use puis effectuez votre transfert Wave de ${formatFcfa(publicInfo.renewalFeeFcfa)}. Dès validation par ${publicInfo.adminName}, votre accès est prolongé pour 7 jours complets à compter de l’heure exacte de validation.`,
                 },
-                {
-                  q: 'Quelle méthode de calcul Abjad est utilisée ?',
-                  a: 'L’application applique la table traditionnelle maghrébine utilisée par Seydina Fall (avec division par 4 pour déterminer l’élément : Terre, Feu, Air ou Eau). Le sexe n’est jamais déduit automatiquement à partir du prénom.',
-                },
               ].map((item, idx) => {
                 const isOpen = openFaq === idx;
                 return (
@@ -677,13 +672,7 @@ export const SubscriptionsPage: React.FC<Props> = ({ onGoToTracking }) => {
                 </div>
                 {livePreview && (
                   <div className="text-[10px] text-[#66736C] dark:text-[#A3B4AB]">
-                    Source :{' '}
-                    {livePreview.source === 'dictionnaire'
-                      ? 'Dictionnaire traditionnel'
-                      : livePreview.source === 'phonetique'
-                        ? 'Phonétique automatique'
-                        : 'Saisie manuelle'}{' '}
-                    (ajustable par Seydina Fall)
+                    Aperçu indicatif — modifiable par Seydina Fall
                   </div>
                 )}
               </div>
@@ -973,7 +962,7 @@ const PersonFields: React.FC<{
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs font-medium">Sexe (facultatif — jamais déduit)</label>
+          <label className="text-xs font-medium">Sexe (facultatif)</label>
           <select
             value={person.sex}
             onChange={(e) => update({ sex: e.target.value as SexOption })}

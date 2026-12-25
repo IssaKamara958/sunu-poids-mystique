@@ -11,7 +11,7 @@ export const ROUTE_SEO: Record<NavRoute, RouteSeoConfig> = {
   subscriptions: {
     title: 'Sunu Poids Mystique — Souscription Personnelle & Couple',
     description:
-      'Déposez une demande personnelle ou de couple selon la méthode Abjad maghrébine de Seydina Fall. Transcription arabe vérifiée et résultats confidentiels.',
+      'Déposez une demande personnelle ou de couple auprès de Seydina Fall. Transcription arabe et résultats confidentiels immédiats.',
     robots: 'index, follow, max-image-preview:large, max-snippet:-1',
     indexable: true,
   },

@@ -126,7 +126,7 @@ export function buildSafeDossierSummary(
   const p1 = dossier.person1;
   if (p1.calculation) {
     lines.push(
-      `• ${p1.firstName} ${p1.lastName} (${p1.arabicText}) — PM : ${p1.calculation.total} · Reste : ${p1.calculation.remainder} · Élément : ${p1.calculation.element.name}`
+      `• ${p1.firstName} ${p1.lastName} (${p1.arabicText}) — PM : ${p1.calculation.total} · Élément : ${p1.calculation.element.name}`
     );
   } else {
     lines.push(`• ${p1.firstName} ${p1.lastName}`);
@@ -135,7 +135,7 @@ export function buildSafeDossierSummary(
     const p2 = dossier.person2;
     if (p2.calculation) {
       lines.push(
-        `• ${p2.firstName} ${p2.lastName} (${p2.arabicText}) — PM : ${p2.calculation.total} · Reste : ${p2.calculation.remainder} · Élément : ${p2.calculation.element.name}`
+        `• ${p2.firstName} ${p2.lastName} (${p2.arabicText}) — PM : ${p2.calculation.total} · Élément : ${p2.calculation.element.name}`
       );
     } else {
       lines.push(`• ${p2.firstName} ${p2.lastName}`);

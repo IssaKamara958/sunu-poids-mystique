@@ -281,9 +281,35 @@ function maskDossierForSubscriber(d: SubscriptionDossier, accessActive: boolean)
         : null,
     };
   }
+  const sanitizePersonForSubscriber = (p: PublicDossier['person1']): PublicDossier['person1'] => ({
+    ...p,
+    transcriptionMethod: '',
+    calculation: p.calculation
+      ? {
+          ...p.calculation,
+          abjadVersion: '',
+          letters: [],
+          normalizationSteps: [],
+          formulaText: '',
+          quotient: 0,
+          remainder: 0,
+        }
+      : null,
+  });
+
   return {
     ...safe,
+    abjadVersion: '',
+    compatibilityRulesVersion: '',
     paymentStatus: effectivePaymentStatus,
+    person1: sanitizePersonForSubscriber(safe.person1),
+    person2: safe.person2 ? sanitizePersonForSubscriber(safe.person2) : null,
+    compatibility: safe.compatibility
+      ? {
+          ...safe.compatibility,
+          rulesVersion: '',
+        }
+      : null,
   };
 }
 
@@ -729,7 +755,6 @@ async function startServer() {
     const passwordPreview = firstName || lastName ? buildUserPasswordBase(firstName, lastName) : '';
     res.json({
       proposedArabic: prop.primary || '',
-      source: prop.source,
       passwordPreview,
     });
   });
@@ -805,12 +830,21 @@ async function startServer() {
     const hasLocalHash = Boolean(store.adminAuth.passwordHash);
     const configured = hasLocalHash || Boolean(envPass);
     const session = getValidAdminSession(req);
+    if (!session) {
+      res.json({
+        configured,
+        authenticated: false,
+        adminName: store.adminAuth.name,
+        sessionIdleMinutes: Math.round(SESSION_IDLE_MS / 60000),
+      });
+      return;
+    }
     res.json({
       configured,
       envManaged: Boolean(envPass) && !hasLocalHash,
       envVarDetected: Boolean(envPass),
       hasLocalHash,
-      authenticated: Boolean(session),
+      authenticated: true,
       adminName: store.adminAuth.name,
       adminEmail: store.adminAuth.email,
       whatsapp: store.adminAuth.whatsapp,
@@ -1237,7 +1271,7 @@ async function startServer() {
       dossierId: id,
       accessCode,
       passwordSuffix,
-      dossier: stripSensitiveDossier(dossier),
+      dossier: maskDossierForSubscriber(dossier, true),
       accessActive: true,
       accessExpired: false,
       accessRemainingSeconds: remainingSeconds,
