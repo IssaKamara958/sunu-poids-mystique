@@ -147,7 +147,7 @@ export const SidebarLayout: React.FC<Props> = ({
   currentUserName,
   currentRole,
   isAdminAuthenticated = false,
-  whatsappPhone = '+221 77 028 23 52',
+  whatsappPhone = '+221 76 464 64 97',
   children,
 }) => {
   const waDigits = whatsappPhone.replace(/\D/g, '');

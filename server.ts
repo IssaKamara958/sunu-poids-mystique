@@ -341,18 +341,17 @@ function migrateStoreIfNeeded(raw: Partial<StoreSnapshot>): StoreSnapshot {
     raw.schemaVersion !== '2.1.0' &&
     raw.schemaVersion !== '2.2.0' &&
     raw.schemaVersion !== '2.3.0' &&
-    raw.schemaVersion !== '2.4.0';
+    raw.schemaVersion !== '2.4.0' &&
+    raw.schemaVersion !== '2.5.0';
   const isUpgradingTo220 =
     raw.schemaVersion !== '2.2.0' &&
     raw.schemaVersion !== '2.3.0' &&
-    raw.schemaVersion !== '2.4.0';
-  const isUpgradingTo240 = raw.schemaVersion !== '2.4.0';
+    raw.schemaVersion !== '2.4.0' &&
+    raw.schemaVersion !== '2.5.0';
+  const isUpgradingTo250 = raw.schemaVersion !== '2.5.0';
   const rawWhatsapp = raw.adminAuth?.whatsapp || ADMIN_PROFILE_DEFAULTS.whatsapp;
   const rawAddress = raw.adminAuth?.address || ADMIN_PROFILE_DEFAULTS.address;
 
-  const migratedWhatsapp = isUpgradingTo240
-    ? DEFAULT_APP_SETTINGS.whatsappPhone
-    : rawWhatsapp;
   const migratedAddress =
     isUpgradingFromOldDefaults && rawAddress.trim().toLowerCase() === 'casamance, bindjona'
       ? ADMIN_PROFILE_DEFAULTS.address
@@ -363,9 +362,13 @@ function migrateStoreIfNeeded(raw: Partial<StoreSnapshot>): StoreSnapshot {
     appSettings.officialPhone = DEFAULT_APP_SETTINGS.officialPhone;
     appSettings.address = migratedAddress;
   }
-  if (isUpgradingTo240 && !raw.appSettings?.whatsappPhone) {
-    appSettings.whatsappPhone = DEFAULT_APP_SETTINGS.whatsappPhone;
+  if (isUpgradingTo250) {
+    appSettings.officialPhone = DEFAULT_APP_SETTINGS.officialPhone;
+    appSettings.whatsappPhone = DEFAULT_APP_SETTINGS.officialPhone;
   }
+  const migratedWhatsapp = isUpgradingTo250
+    ? DEFAULT_APP_SETTINGS.officialPhone
+    : rawWhatsapp;
   // Upgrade old default 24h paid renewal duration to 7 days (168h)
   if (isUpgradingTo220 && appSettings.renewalDurationHours === 24) {
     appSettings.renewalDurationHours = 168;
@@ -404,7 +407,7 @@ function migrateStoreIfNeeded(raw: Partial<StoreSnapshot>): StoreSnapshot {
   }
 
   const upgraded: StoreSnapshot = {
-    schemaVersion: '2.4.0',
+    schemaVersion: '2.5.0',
     exportedAt: raw.exportedAt || new Date().toISOString(),
     abjadVersions:
       Array.isArray(raw.abjadVersions) && raw.abjadVersions.length > 0
@@ -479,7 +482,7 @@ function ensureStore(): StoreSnapshot {
     const raw = fs.readFileSync(STORE_PATH, 'utf-8');
     const parsed = JSON.parse(raw) as Partial<StoreSnapshot>;
     const migrated = migrateStoreIfNeeded(parsed);
-    if (parsed.schemaVersion !== '2.4.0') {
+    if (parsed.schemaVersion !== '2.5.0') {
       saveStore(migrated);
     }
     return migrated;
@@ -711,7 +714,7 @@ async function startServer() {
 
   // --- Public Health & Reference ---
   api.get('/health', (_req, res) => {
-    res.json({ status: 'ok', service: 'Sunu Poids Mystique API', version: '2.4.0' });
+    res.json({ status: 'ok', service: 'Sunu Poids Mystique API', version: '2.5.0' });
   });
 
   api.get('/public/info', (_req, res) => {
@@ -2072,9 +2075,16 @@ async function startServer() {
       store.adminAuth.email = body.email.trim().toLowerCase().slice(0, 120);
     }
 
+    const unifiedPhone =
+      typeof body.officialPhone === 'string' && sanitizePhone(body.officialPhone)
+        ? body.officialPhone
+        : typeof body.whatsappPhone === 'string' && sanitizePhone(body.whatsappPhone)
+          ? body.whatsappPhone
+          : store.appSettings.officialPhone;
+
     const nextSettings = sanitizeAppSettings({
-      officialPhone: body.officialPhone ?? store.appSettings.officialPhone,
-      whatsappPhone: body.whatsappPhone ?? store.appSettings.whatsappPhone,
+      officialPhone: unifiedPhone,
+      whatsappPhone: unifiedPhone,
       waveEnabled: body.waveEnabled ?? store.appSettings.waveEnabled,
       address: body.address ?? store.appSettings.address,
       serviceZones: body.serviceZones ?? store.appSettings.serviceZones,
@@ -2084,7 +2094,7 @@ async function startServer() {
     });
 
     store.appSettings = nextSettings;
-    store.adminAuth.whatsapp = nextSettings.whatsappPhone;
+    store.adminAuth.whatsapp = nextSettings.officialPhone;
     store.adminAuth.address = nextSettings.address;
 
     appendAudit(
@@ -2094,9 +2104,9 @@ async function startServer() {
       'MISE_A_JOUR_PARAMETRES_OFFICIELS',
       'Paramètres',
       prevSummary,
-      `${store.adminAuth.name} · Wave ${nextSettings.officialPhone} · WA ${nextSettings.whatsappPhone} · ${nextSettings.address} · ${nextSettings.renewalFeeFcfa} FCFA`,
+      `${store.adminAuth.name} · Wave & WhatsApp ${nextSettings.officialPhone} · ${nextSettings.address} · ${nextSettings.renewalFeeFcfa} FCFA`,
       'SUCCES',
-      'Mise à jour des coordonnées officielles (Wave & WhatsApp), zones d’intervention et tarifs.'
+      'Mise à jour du numéro officiel unique (Wave & WhatsApp), zones d’intervention et tarifs.'
     );
     saveStore(store);
 

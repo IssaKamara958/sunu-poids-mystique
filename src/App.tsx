@@ -60,14 +60,15 @@ export default function App() {
   // Super Admin session token lives strictly in React memory (never localStorage/sessionStorage)
   const [adminToken, setAdminToken] = useState<string | null>(null);
   const [adminName, setAdminName] = useState<string>('Seydina Fall');
-  const [whatsappPhone, setWhatsappPhone] = useState<string>('+221 77 028 23 52');
+  const [whatsappPhone, setWhatsappPhone] = useState<string>('+221 76 464 64 97');
 
   useEffect(() => {
     let active = true;
     api
       .getPublicInfo()
       .then((info) => {
-        if (active && info.whatsappPhone) setWhatsappPhone(info.whatsappPhone);
+        const unified = info.officialPhone || info.whatsappPhone;
+        if (active && unified) setWhatsappPhone(unified);
       })
       .catch(() => {
         // keep default

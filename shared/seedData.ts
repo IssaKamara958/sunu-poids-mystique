@@ -16,7 +16,7 @@ import type {
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   officialPhone: '+221 76 464 64 97',
-  whatsappPhone: '+221 77 028 23 52',
+  whatsappPhone: '+221 76 464 64 97',
   waveEnabled: true,
   address: 'Casamance',
   serviceZones: [
@@ -39,7 +39,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
 export const ADMIN_PROFILE_DEFAULTS: AdminCredentialState = {
   email: 'fallfatima001@gmail.com',
   name: 'Seydina Fall',
-  whatsapp: '+221 77 028 23 52',
+  whatsapp: '+221 76 464 64 97',
   address: 'Casamance',
   passwordHash: null, // Must be claimed via first-run form or overridden by ADMIN_PASSCODE env var
   updatedAt: null,

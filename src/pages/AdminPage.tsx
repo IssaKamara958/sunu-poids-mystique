@@ -163,7 +163,7 @@ export const AdminPage: React.FC<Props> = ({
     name: 'Seydina Fall',
     email: 'fallfatima001@gmail.com',
     officialPhone: '+221 76 464 64 97',
-    whatsappPhone: '+221 77 028 23 52',
+    whatsappPhone: '+221 76 464 64 97',
     waveEnabled: true,
     address: 'Casamance',
     serviceZones: [
@@ -1535,28 +1535,21 @@ export const AdminPage: React.FC<Props> = ({
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-xs font-medium">Numéro officiel Wave (500 FCFA)</label>
+                <label className="text-xs font-medium">
+                  Numéro officiel unique (Wave &amp; WhatsApp)
+                </label>
                 <input
                   type="tel"
                   required
                   value={settingsForm.officialPhone}
                   onChange={(e) =>
-                    setSettingsForm({ ...settingsForm, officialPhone: e.target.value })
+                    setSettingsForm({
+                      ...settingsForm,
+                      officialPhone: e.target.value,
+                      whatsappPhone: e.target.value,
+                    })
                   }
                   placeholder="+221 76 464 64 97"
-                  className="w-full rounded-lg border border-[#D4C9B2] dark:border-[#244033] bg-[#F8F5EE] dark:bg-[#0A1712] px-3 py-2 text-sm font-mono-num"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-medium">Numéro WhatsApp Super Admin</label>
-                <input
-                  type="tel"
-                  required
-                  value={settingsForm.whatsappPhone}
-                  onChange={(e) =>
-                    setSettingsForm({ ...settingsForm, whatsappPhone: e.target.value })
-                  }
-                  placeholder="+221 77 028 23 52"
                   className="w-full rounded-lg border border-[#D4C9B2] dark:border-[#244033] bg-[#F8F5EE] dark:bg-[#0A1712] px-3 py-2 text-sm font-mono-num"
                 />
               </div>

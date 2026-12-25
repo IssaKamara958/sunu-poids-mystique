@@ -272,7 +272,7 @@ export const TrackingPage: React.FC<Props> = ({ prefillId = '', prefillCode = ''
     if (!dossier) return;
     const summary = buildSafeDossierSummary(dossier, {
       adminName: renewalInfo?.adminName || 'Seydina Fall',
-      whatsappPhone: renewalInfo?.whatsappPhone || '+221 77 028 23 52',
+      whatsappPhone: renewalInfo?.officialPhone || '+221 76 464 64 97',
     });
     try {
       await navigator.clipboard.writeText(summary);
@@ -329,7 +329,7 @@ export const TrackingPage: React.FC<Props> = ({ prefillId = '', prefillCode = ''
       dossier.status === 'RESULTAT_TRANSMIS');
 
   const officialPhone = renewalInfo?.officialPhone || '+221 76 464 64 97';
-  const whatsappPhone = renewalInfo?.whatsappPhone || '+221 77 028 23 52';
+  const whatsappPhone = officialPhone;
   const renewalFee = renewalInfo?.renewalFeeFcfa ?? 500;
   const trialHours = renewalInfo?.trialDurationHours ?? 24;
   const waDigits = formatPhoneForLink(whatsappPhone);
@@ -555,7 +555,7 @@ export const TrackingPage: React.FC<Props> = ({ prefillId = '', prefillCode = ''
               <div className="rounded-lg border border-[#B45309]/30 bg-white/75 dark:bg-[#171207]/70 p-4 flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <div className="text-[11px] text-[#78350F] dark:text-[#FCD34D]">
-                    Numéro officiel Wave ({renewalInfo?.address || 'Casamance'})
+                    Numéro officiel unique · Wave &amp; WhatsApp ({renewalInfo?.address || 'Casamance'})
                   </div>
                   <div className="font-mono-num text-2xl font-bold text-[#14201A] dark:text-[#FDFBF4]">
                     {officialPhone}
@@ -563,8 +563,7 @@ export const TrackingPage: React.FC<Props> = ({ prefillId = '', prefillCode = ''
                   <div className="text-xs text-[#78350F] dark:text-[#FCD34D]">
                     Montant : <strong>{formatFcfa(renewalFee)}</strong> · Validité :{' '}
                     <strong>{formatDurationFr(renewalInfo?.renewalDurationHours ?? 168)}</strong> dès
-                    l’heure exacte de validation · WhatsApp preuve :{' '}
-                    <strong className="font-mono-num">{whatsappPhone}</strong>
+                    l’heure exacte de validation
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2">

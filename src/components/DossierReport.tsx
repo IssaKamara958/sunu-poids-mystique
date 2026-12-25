@@ -71,8 +71,11 @@ export const DossierReport: React.FC<DossierReportProps> = ({
               <div className="text-[11px] text-[#66736C] mt-0.5">
                 {[
                   address,
-                  whatsappPhone ? `WhatsApp : ${whatsappPhone}` : '',
-                  officialPhone ? `Wave : ${officialPhone}` : '',
+                  officialPhone && whatsappPhone && officialPhone !== whatsappPhone
+                    ? `WhatsApp : ${whatsappPhone} · Wave : ${officialPhone}`
+                    : officialPhone || whatsappPhone
+                      ? `Wave & WhatsApp : ${officialPhone || whatsappPhone}`
+                      : '',
                 ]
                   .filter(Boolean)
                   .join(' · ')}

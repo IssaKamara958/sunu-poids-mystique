@@ -58,7 +58,7 @@ const emptyPerson = (): SubscriptionPayloadPerson => ({
 const FALLBACK_INFO: PublicAppInfo = {
   adminName: 'Seydina Fall',
   officialPhone: '+221 76 464 64 97',
-  whatsappPhone: '+221 77 028 23 52',
+  whatsappPhone: '+221 76 464 64 97',
   waveEnabled: true,
   address: 'Casamance',
   serviceZones: [
@@ -95,7 +95,6 @@ export const SubscriptionsPage: React.FC<Props> = ({ onGoToTracking }) => {
   const [copied, setCopied] = useState(false);
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [copiedPhone, setCopiedPhone] = useState(false);
-  const [copiedWa, setCopiedWa] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [livePreview, setLivePreview] = useState<{
     proposedArabic: string;
@@ -294,21 +293,11 @@ export const SubscriptionsPage: React.FC<Props> = ({ onGoToTracking }) => {
     }
   };
 
-  const copyWhatsappPhone = async () => {
-    try {
-      await navigator.clipboard.writeText(publicInfo.whatsappPhone);
-      setCopiedWa(true);
-      setTimeout(() => setCopiedWa(false), 2000);
-    } catch {
-      // clipboard blocked
-    }
-  };
-
   const copySafeSummary = async () => {
     if (!result) return;
     const summary = buildSafeDossierSummary(result.dossier, {
       adminName: publicInfo.adminName,
-      whatsappPhone: publicInfo.whatsappPhone,
+      whatsappPhone: publicInfo.officialPhone,
     });
     try {
       await navigator.clipboard.writeText(summary);
@@ -319,7 +308,8 @@ export const SubscriptionsPage: React.FC<Props> = ({ onGoToTracking }) => {
     }
   };
 
-  const waDigits = formatPhoneForLink(publicInfo.whatsappPhone);
+  const unifiedPhone = publicInfo.officialPhone || publicInfo.whatsappPhone;
+  const waDigits = formatPhoneForLink(unifiedPhone);
   const waHref = waDigits
     ? `https://wa.me/${waDigits}?text=${encodeURIComponent(
         `Assalamou alaykoum ${publicInfo.adminName}, je vous contacte depuis Sunu Poids Mystique.`
@@ -441,74 +431,50 @@ export const SubscriptionsPage: React.FC<Props> = ({ onGoToTracking }) => {
             </button>
           </div>
 
-          {/* Official Wave + WhatsApp Contact & Direct Intervention Zones */}
+          {/* Official Wave & WhatsApp Contact & Direct Intervention Zones */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div className="lg:col-span-6 rounded-xl border border-[#DDD3BE] dark:border-[#1E352A] bg-[#FFFDF8] dark:bg-[#0F1F18] p-5 space-y-4">
+            <div className="lg:col-span-5 rounded-xl border border-[#DDD3BE] dark:border-[#1E352A] bg-[#FFFDF8] dark:bg-[#0F1F18] p-5 space-y-4">
               <div className="flex items-center gap-2 text-xs font-semibold text-[#073521] dark:text-[#E5C976]">
                 <Phone className="w-4 h-4" />
-                <span>Contacts officiels · {publicInfo.adminName}</span>
+                <span>Numéro officiel unique · Wave &amp; WhatsApp</span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="rounded-lg border border-[#E5DCC7] dark:border-[#1E352A] bg-[#F8F5EE] dark:bg-[#0A1712] p-3 space-y-2">
-                  <div className="text-[11px] font-medium text-[#166534] dark:text-[#4ADE80] inline-flex items-center gap-1.5">
-                    <MessageCircle className="w-3.5 h-3.5" />
-                    <span>WhatsApp officiel</span>
-                  </div>
-                  <div className="font-mono-num text-base font-bold text-[#14201A] dark:text-[#F4F1E8]">
-                    {publicInfo.whatsappPhone}
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => void copyWhatsappPhone()}
-                      className="inline-flex items-center gap-1 rounded-md border border-[#D4C9B2] dark:border-[#244033] px-2.5 py-1 text-[11px] font-medium hover:bg-[#EFEADF] dark:hover:bg-[#172B21] cursor-pointer"
-                    >
-                      {copiedWa ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                      <span>{copiedWa ? 'Copié' : 'Copier'}</span>
-                    </button>
-                    {waHref && (
-                      <a
-                        href={waHref}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-md bg-[#166534] hover:bg-[#14532D] px-2.5 py-1 text-[11px] font-medium text-white"
-                      >
-                        <MessageCircle className="w-3 h-3" />
-                        <span>Discuter</span>
-                      </a>
-                    )}
-                  </div>
+              <div className="rounded-lg border border-[#E5DCC7] dark:border-[#1E352A] bg-[#F8F5EE] dark:bg-[#0A1712] p-4 space-y-3">
+                <div className="font-mono-num text-xl font-bold text-[#14201A] dark:text-[#F4F1E8]">
+                  {unifiedPhone}
                 </div>
-
-                <div className="rounded-lg border border-[#E5DCC7] dark:border-[#1E352A] bg-[#F8F5EE] dark:bg-[#0A1712] p-3 space-y-2">
-                  <div className="text-[11px] font-medium text-[#073521] dark:text-[#E5C976] inline-flex items-center gap-1.5">
-                    <Wallet className="w-3.5 h-3.5" />
-                    <span>Wave ({formatFcfa(publicInfo.renewalFeeFcfa)})</span>
-                  </div>
-                  <div className="font-mono-num text-base font-bold text-[#14201A] dark:text-[#F4F1E8]">
-                    {publicInfo.officialPhone}
-                  </div>
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => void copyOfficialPhone()}
-                    className="inline-flex items-center gap-1 rounded-md border border-[#D4C9B2] dark:border-[#244033] px-2.5 py-1 text-[11px] font-medium hover:bg-[#EFEADF] dark:hover:bg-[#172B21] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[#D4C9B2] dark:border-[#244033] px-3 py-1.5 text-xs font-medium hover:bg-[#EFEADF] dark:hover:bg-[#172B21] cursor-pointer"
                   >
-                    {copiedPhone ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                    <span>{copiedPhone ? 'Copié' : 'Copier Wave'}</span>
+                    {copiedPhone ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedPhone ? 'Copié' : 'Copier le numéro'}</span>
                   </button>
+                  {waHref && (
+                    <a
+                      href={waHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-md bg-[#166534] hover:bg-[#14532D] px-3 py-1.5 text-xs font-medium text-white"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      <span>WhatsApp</span>
+                    </a>
+                  )}
                 </div>
               </div>
 
               <p className="text-xs text-[#55635B] dark:text-[#A9B9B0] leading-relaxed">
                 <strong>{publicInfo.adminName}</strong> — {publicInfo.address}. Première utilisation
                 gratuite pendant <strong>{publicInfo.trialDurationHours}h</strong>, puis
-                renouvellement à <strong>{formatFcfa(publicInfo.renewalFeeFcfa)}</strong> via Wave
-                (valable 7 jours dès validation manuelle).
+                renouvellement à <strong>{formatFcfa(publicInfo.renewalFeeFcfa)}</strong> par Wave
+                sur cet unique numéro officiel (valable 7 jours dès validation manuelle).
               </p>
             </div>
 
-            <div className="lg:col-span-6 rounded-xl border border-[#DDD3BE] dark:border-[#1E352A] bg-[#FFFDF8] dark:bg-[#0F1F18] p-5 space-y-3">
+            <div className="lg:col-span-7 rounded-xl border border-[#DDD3BE] dark:border-[#1E352A] bg-[#FFFDF8] dark:bg-[#0F1F18] p-5 space-y-3">
               <div className="flex items-center gap-2 text-xs font-semibold text-[#073521] dark:text-[#E5C976]">
                 <MapPin className="w-4 h-4" />
                 <span>Siège &amp; zones d’intervention directe</span>
@@ -599,8 +565,8 @@ export const SubscriptionsPage: React.FC<Props> = ({ onGoToTracking }) => {
                   a: 'Votre mot de passe correspond à votre PrénomNom en lettres propres sans espace (exemple : MamadouDiallo). Si un homonyme existe déjà, un suffixe numérique (0, 1, 2…) est ajouté automatiquement et affiché immédiatement après souscription.',
                 },
                 {
-                  q: 'Quelle différence entre le numéro Wave et le numéro WhatsApp ?',
-                  a: `Le numéro Wave (${publicInfo.officialPhone}) sert uniquement au paiement des frais de renouvellement (${formatFcfa(publicInfo.renewalFeeFcfa)}). Le numéro WhatsApp (${publicInfo.whatsappPhone}) est la ligne directe de ${publicInfo.adminName} pour toute question ou envoi de justificatif.`,
+                  q: 'Quel est le numéro officiel pour Wave et WhatsApp ?',
+                  a: `Un seul numéro officiel est utilisé pour tout : ${unifiedPhone}. Il sert à la fois au renouvellement Wave (${formatFcfa(publicInfo.renewalFeeFcfa)}) et à joindre directement ${publicInfo.adminName} sur WhatsApp.`,
                 },
                 {
                   q: 'Comment fonctionne la réutilisation (Re-use) après 24h ?',
@@ -798,7 +764,7 @@ export const SubscriptionsPage: React.FC<Props> = ({ onGoToTracking }) => {
                       rel="noopener noreferrer"
                       className="rounded-lg border border-[#B45309]/40 px-3.5 py-2 font-medium"
                     >
-                      Contacter sur WhatsApp ({publicInfo.whatsappPhone})
+                      Contacter sur WhatsApp ({unifiedPhone})
                     </a>
                   )}
                 </div>
@@ -939,11 +905,11 @@ export const SubscriptionsPage: React.FC<Props> = ({ onGoToTracking }) => {
             </div>
 
             <p className="text-xs text-[#55635B] dark:text-[#A9B9B0]">
-              Besoin d’ajuster la transcription arabe ? Écrivez à{' '}
-              <strong>{publicInfo.adminName}</strong> sur WhatsApp au{' '}
-              <strong className="font-mono-num">{publicInfo.whatsappPhone}</strong>. Renouvellement
-              après {publicInfo.trialDurationHours}h ({formatFcfa(publicInfo.renewalFeeFcfa)}) par
-              Wave au <strong className="font-mono-num">{publicInfo.officialPhone}</strong>.
+              Besoin d’ajuster la transcription arabe ou de renouveler après{' '}
+              {publicInfo.trialDurationHours}h ({formatFcfa(publicInfo.renewalFeeFcfa)} par Wave) ?
+              Contactez <strong>{publicInfo.adminName}</strong> sur son unique numéro officiel
+              (Wave &amp; WhatsApp) :{' '}
+              <strong className="font-mono-num">{unifiedPhone}</strong>.
             </p>
           </div>
 
@@ -958,8 +924,8 @@ export const SubscriptionsPage: React.FC<Props> = ({ onGoToTracking }) => {
 
           <DossierReport
             dossier={result.dossier}
-            officialPhone={publicInfo.officialPhone}
-            whatsappPhone={publicInfo.whatsappPhone}
+            officialPhone={unifiedPhone}
+            whatsappPhone={unifiedPhone}
             address={publicInfo.address}
           />
         </div>
