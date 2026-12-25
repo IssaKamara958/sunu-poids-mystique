@@ -4,15 +4,24 @@ import {
   AlertTriangle,
   Calculator,
   CheckCircle2,
+  Clock,
   Database,
   Download,
   ExternalLink,
+  Eye,
+  EyeOff,
+  FileSpreadsheet,
   HelpCircle,
   Lock,
   LogOut,
   Mail,
+  MapPin,
   MessageCircle,
   Play,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Save,
   Search,
   Shield,
   Trash2,
@@ -22,16 +31,20 @@ import {
 } from 'lucide-react';
 import type {
   AdminDashboardStats,
+  AppNotification,
+  AppSettings,
   AuditLogEntry,
   CompatibilityRule,
   CompatibilityStatus,
   DossierStatus,
+  PaymentStatus,
   PrivacyRequest,
   PublicDossier,
   QualityTestCase,
   StoreSnapshot,
 } from '../../shared/types.ts';
 import { api, type ActiveSession } from '../services/api.ts';
+import { NotificationPanel } from '../components/NotificationPanel.tsx';
 import {
   downloadJson,
   ELEMENT_STYLES,
@@ -42,6 +55,10 @@ import {
   COMPAT_STYLES,
   DOSSIER_STATUS_LABELS,
   DOSSIER_STATUS_OPTIONS,
+  formatDurationFr,
+  formatFcfa,
+  PAYMENT_STATUS_LABELS,
+  PAYMENT_STATUS_STYLES,
   SEX_LABELS,
 } from '../utils/dossierLabels.ts';
 import { ElementIcon } from '../components/ElementIcon.tsx';
@@ -55,6 +72,7 @@ interface Props {
 
 type AdminTab =
   | 'overview'
+  | 'notifications'
   | 'dossiers'
   | 'compatibility'
   | 'privacy'
@@ -87,16 +105,24 @@ export const AdminPage: React.FC<Props> = ({
   const [loginEmail, setLoginEmail] = useState('fallfatima001@gmail.com');
   const [loginPassword, setLoginPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [manualRefreshing, setManualRefreshing] = useState(false);
+  const [exportingCsv, setExportingCsv] = useState(false);
 
   // Admin workspace state
   const [tab, setTab] = useState<AdminTab>('overview');
   const [stats, setStats] = useState<AdminDashboardStats | null>(null);
   const [dossiers, setDossiers] = useState<PublicDossier[]>([]);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [unreadNotifCount, setUnreadNotifCount] = useState(0);
+  const [liveToast, setLiveToast] = useState<string | null>(null);
   const [dossierQuery, setDossierQuery] = useState('');
   const [dossierTypeFilter, setDossierTypeFilter] = useState<'ALL' | 'PERSONNELLE' | 'COUPLE'>('ALL');
   const [dossierStatusFilter, setDossierStatusFilter] = useState<'ALL' | DossierStatus>('ALL');
+  const [dossierPaymentFilter, setDossierPaymentFilter] = useState<'ALL' | PaymentStatus>('ALL');
   const [activeDossier, setActiveDossier] = useState<PublicDossier | null>(null);
   const [p1ArabicEdit, setP1ArabicEdit] = useState('');
   const [p2ArabicEdit, setP2ArabicEdit] = useState('');
@@ -131,6 +157,33 @@ export const AdminPage: React.FC<Props> = ({
   } | null>(null);
 
   const [pwForm, setPwForm] = useState({ current: '', next: '' });
+  const [settingsForm, setSettingsForm] = useState<
+    AppSettings & { name: string; email: string }
+  >({
+    name: 'Seydina Fall',
+    email: 'fallfatima001@gmail.com',
+    officialPhone: '+221 76 464 64 97',
+    whatsappPhone: '+221 77 028 23 52',
+    waveEnabled: true,
+    address: 'Casamance',
+    serviceZones: [
+      'Dakar',
+      'Thiès',
+      'Touba',
+      'Diourbel',
+      'Mbour',
+      'Tivaouane',
+      'Linguère',
+      'Saint-Louis',
+      'Kaolack',
+      'Ziguinchor',
+    ],
+    renewalFeeFcfa: 500,
+    trialDurationHours: 24,
+    renewalDurationHours: 168,
+  });
+  const [newZoneInput, setNewZoneInput] = useState('');
+  const [savingSettings, setSavingSettings] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -154,8 +207,29 @@ export const AdminPage: React.FC<Props> = ({
   const loadAdminData = async (currentToken: string) => {
     try {
       if (tab === 'overview') {
-        const s = await api.getAdminDashboard(currentToken);
+        const [s, allRes, settingsRes, notifRes] = await Promise.all([
+          api.getAdminDashboard(currentToken),
+          api.getAdminDossiers(currentToken),
+          api.getAdminSettings(currentToken),
+          api.getAdminNotifications(currentToken),
+        ]);
         setStats(s);
+        setDossiers(allRes.dossiers);
+        setNotifications(notifRes.notifications);
+        setUnreadNotifCount(notifRes.unreadCount);
+        setSettingsForm({
+          name: settingsRes.admin.name,
+          email: settingsRes.admin.email,
+          ...settingsRes.settings,
+        });
+      } else if (tab === 'notifications') {
+        const [notifRes, allRes] = await Promise.all([
+          api.getAdminNotifications(currentToken),
+          api.getAdminDossiers(currentToken),
+        ]);
+        setNotifications(notifRes.notifications);
+        setUnreadNotifCount(notifRes.unreadCount);
+        setDossiers(allRes.dossiers);
       } else if (tab === 'dossiers') {
         const res = await api.getAdminDossiers(currentToken);
         setDossiers(res.dossiers);
@@ -172,7 +246,17 @@ export const AdminPage: React.FC<Props> = ({
       } else if (tab === 'tests') {
         const res = await api.runTests(session);
         setTestsMeta(res);
+      } else if (tab === 'settings') {
+        const res = await api.getAdminSettings(currentToken);
+        setSettingsForm({
+          name: res.admin.name,
+          email: res.admin.email,
+          ...res.settings,
+        });
       }
+      setLastSyncedAt(
+        new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+      );
     } catch (err) {
       const msg = (err as Error).message;
       if (msg.includes('Accès privé') || msg.includes('401')) {
@@ -189,6 +273,64 @@ export const AdminPage: React.FC<Props> = ({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, tab]);
+
+  const lastAdminNotifRef = useRef<string>('');
+
+  // Dynamic live polling every 8s for new subscriptions, prints, and Re-use requests
+  useEffect(() => {
+    if (!token) return;
+    const timer = window.setInterval(() => {
+      void (async () => {
+        try {
+          const [notifRes, dashRes, allRes] = await Promise.all([
+            api.getAdminNotifications(token),
+            api.getAdminDashboard(token),
+            api.getAdminDossiers(token),
+          ]);
+          const list = notifRes.notifications || [];
+          const topId = list[0]?.id || '';
+          if (topId && lastAdminNotifRef.current && topId !== lastAdminNotifRef.current) {
+            setLiveToast(`${list[0].title} — ${list[0].message}`);
+          }
+          lastAdminNotifRef.current = topId;
+          setNotifications(list);
+          setUnreadNotifCount(notifRes.unreadCount || 0);
+          setStats(dashRes);
+          setDossiers(allRes.dossiers);
+          setLastSyncedAt(
+            new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+          );
+        } catch {
+          // ignore transient poll error
+        }
+      })();
+    }, 8000);
+    return () => window.clearInterval(timer);
+  }, [token]);
+
+  useEffect(() => {
+    if (notifications[0]?.id) {
+      lastAdminNotifRef.current = notifications[0].id;
+    }
+  }, [notifications]);
+
+  const handleMarkAdminNotificationsRead = async () => {
+    if (!token) return;
+    try {
+      const res = await api.markAdminNotificationsRead(token);
+      setNotifications(res.notifications);
+      setUnreadNotifCount(res.unreadCount);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleOpenDossierById = (id: string) => {
+    const found = dossiers.find((d) => d.id === id);
+    if (found) {
+      openDossier(found);
+    }
+  };
 
   const handleClaim = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -307,14 +449,24 @@ export const AdminPage: React.FC<Props> = ({
                 ? 'Choisir un mot de passe (min. 10 car., lettres et chiffres)'
                 : 'Mot de passe'}
             </label>
-            <input
-              type="password"
-              required
-              autoComplete={needsSetup ? 'new-password' : 'current-password'}
-              value={loginPassword}
-              onChange={(e) => setLoginPassword(e.target.value)}
-              className="w-full rounded-lg border border-[#D4C9B2] dark:border-[#244033] bg-[#F8F5EE] dark:bg-[#0A1712] px-3 py-2.5 text-sm"
-            />
+            <div className="relative">
+              <input
+                type={showLoginPassword ? 'text' : 'password'}
+                required
+                autoComplete={needsSetup ? 'new-password' : 'current-password'}
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                className="w-full rounded-lg border border-[#D4C9B2] dark:border-[#244033] bg-[#F8F5EE] dark:bg-[#0A1712] pl-3 pr-10 py-2.5 text-sm"
+              />
+              <button
+                type="button"
+                onClick={() => setShowLoginPassword((v) => !v)}
+                aria-label={showLoginPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#66736C] hover:text-[#073521] dark:text-[#98A9A0] dark:hover:text-[#E5C976] cursor-pointer"
+              >
+                {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
           </div>
 
           {needsSetup && (
@@ -369,6 +521,7 @@ export const AdminPage: React.FC<Props> = ({
   const filteredDossiers = dossiers.filter((d) => {
     if (dossierTypeFilter !== 'ALL' && d.type !== dossierTypeFilter) return false;
     if (dossierStatusFilter !== 'ALL' && d.status !== dossierStatusFilter) return false;
+    if (dossierPaymentFilter !== 'ALL' && d.paymentStatus !== dossierPaymentFilter) return false;
     if (dossierQuery.trim()) {
       const q = dossierQuery.trim().toLowerCase();
       return (
@@ -411,6 +564,37 @@ export const AdminPage: React.FC<Props> = ({
     }
   };
 
+  const handleExportCsv = async () => {
+    setFeedback(null);
+    setExportingCsv(true);
+    try {
+      const blob = await api.exportDossiersCsv(token);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `sunu-poids-mystique-dossiers-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setFeedback({ type: 'ok', text: 'Export CSV téléchargé (sécurisé pour Excel).' });
+    } catch (err) {
+      setFeedback({ type: 'err', text: (err as Error).message });
+    } finally {
+      setExportingCsv(false);
+    }
+  };
+
+  const handleManualSync = async () => {
+    if (manualRefreshing) return;
+    setManualRefreshing(true);
+    try {
+      await loadAdminData(token);
+    } finally {
+      setManualRefreshing(false);
+    }
+  };
+
   const handleImportBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -448,6 +632,48 @@ export const AdminPage: React.FC<Props> = ({
     }
   };
 
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFeedback(null);
+    setSavingSettings(true);
+    try {
+      const res = await api.updateAdminSettings(token, settingsForm);
+      setSettingsForm({
+        name: res.admin.name,
+        email: res.admin.email,
+        ...res.settings,
+      });
+      await loadAuthStatus();
+      setFeedback({
+        type: 'ok',
+        text: 'Paramètres officiels enregistrés et publiés immédiatement (numéro Wave, adresse, zones, tarifs et durées).',
+      });
+    } catch (err) {
+      setFeedback({ type: 'err', text: (err as Error).message });
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
+  const handleAddZone = () => {
+    const clean = newZoneInput.trim();
+    if (!clean) return;
+    if (!settingsForm.serviceZones.some((z) => z.toLowerCase() === clean.toLowerCase())) {
+      setSettingsForm({
+        ...settingsForm,
+        serviceZones: [...settingsForm.serviceZones, clean],
+      });
+    }
+    setNewZoneInput('');
+  };
+
+  const handleRemoveZone = (zone: string) => {
+    setSettingsForm({
+      ...settingsForm,
+      serviceZones: settingsForm.serviceZones.filter((z) => z !== zone),
+    });
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -461,26 +687,42 @@ export const AdminPage: React.FC<Props> = ({
           </h1>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void handleLogout()}
-          className="inline-flex items-center gap-2 rounded-lg border border-[#D4C9B2] dark:border-[#244033] px-4 py-2 text-xs font-medium hover:bg-[#EFEADF] dark:hover:bg-[#172B22] cursor-pointer self-start"
-        >
-          <LogOut className="w-3.5 h-3.5" />
-          <span>Déconnexion sécurisée</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start">
+          <button
+            type="button"
+            onClick={() => void handleManualSync()}
+            disabled={manualRefreshing}
+            title="Synchroniser les données"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#D4C9B2] dark:border-[#244033] px-3 py-2 text-xs font-medium hover:bg-[#EFEADF] dark:hover:bg-[#172B22] cursor-pointer disabled:opacity-60"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${manualRefreshing ? 'animate-spin' : ''}`} />
+            <span>{lastSyncedAt ? `Synchronisé ${lastSyncedAt}` : 'Actualiser'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleLogout()}
+            className="inline-flex items-center gap-2 rounded-lg border border-[#D4C9B2] dark:border-[#244033] px-4 py-2 text-xs font-medium hover:bg-[#EFEADF] dark:hover:bg-[#172B22] cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Déconnexion sécurisée</span>
+          </button>
+        </div>
       </div>
 
       {/* Tabs */}
       <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[#EFEADF] dark:bg-[#13261E] border border-[#DDD3BE] dark:border-[#1E352A]">
         {[
           { id: 'overview', label: 'Tableau de bord' },
+          {
+            id: 'notifications',
+            label: unreadNotifCount > 0 ? `Notifications (${unreadNotifCount})` : 'Notifications',
+          },
           { id: 'dossiers', label: 'Inscrits & dossiers' },
           { id: 'compatibility', label: 'Compatibilité' },
           { id: 'privacy', label: 'Confidentialité' },
           { id: 'tests', label: 'Tests qualité' },
           { id: 'audit', label: 'Audit' },
-          { id: 'settings', label: 'Sécurité & sauvegardes' },
+          { id: 'settings', label: 'Paramètres & sécurité' },
         ].map((t) => (
           <button
             key={t.id}
@@ -500,6 +742,19 @@ export const AdminPage: React.FC<Props> = ({
         ))}
       </div>
 
+      {liveToast && (
+        <div className="rounded-lg border border-[#C9A23F]/45 bg-[#FBF6E8] dark:bg-[#16271C] px-4 py-2.5 text-xs text-[#073521] dark:text-[#F3DF9E] flex items-center justify-between gap-3">
+          <span>{liveToast}</span>
+          <button
+            type="button"
+            onClick={() => setLiveToast(null)}
+            className="underline text-[11px] cursor-pointer shrink-0"
+          >
+            Fermer
+          </button>
+        </div>
+      )}
+
       {feedback && (
         <div
           className={`rounded-lg border px-4 py-2.5 text-xs ${
@@ -518,8 +773,8 @@ export const AdminPage: React.FC<Props> = ({
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {[
               ['Inscrits (total)', stats?.totalDossiers ?? 0, `${stats?.personalCount ?? 0} pers. · ${stats?.coupleCount ?? 0} couples`],
-              ['En attente', stats?.pendingCount ?? 0, `${stats?.correctionNeededCount ?? 0} à transcrire/valider`],
-              ['Validés / Terminés', stats?.completedCount ?? 0, `${stats?.transmittedCount ?? 0} transmis`],
+              ['Paiements Wave à vérifier', stats?.pendingRenewalsCount ?? 0, `${stats?.expiredCount ?? 0} accès expirés`],
+              ['Essais 24h actifs', stats?.activeTrialsCount ?? 0, `${stats?.completedCount ?? 0} résultats disponibles`],
               ['Demandes RGPD', stats?.openPrivacyRequests ?? 0, `${stats?.archivedCount ?? 0} archivés`],
             ].map(([label, val, sub]) => (
               <div
@@ -535,52 +790,290 @@ export const AdminPage: React.FC<Props> = ({
             ))}
           </div>
 
+          <NotificationPanel
+            title="Notifications en direct"
+            subtitle="Nouvelles souscriptions, impressions de résultats et demandes Re-use"
+            notifications={notifications.slice(0, 6)}
+            unreadCount={unreadNotifCount}
+            onMarkAllRead={() => void handleMarkAdminNotificationsRead()}
+            onSelectDossier={handleOpenDossierById}
+            compact
+          />
+
+          {/* Element distribution & solo/couple overview chart (native CSS bars) */}
+          {(() => {
+            const counts: Record<'TERRE' | 'FEU' | 'AIR' | 'EAU', number> = {
+              TERRE: 0,
+              FEU: 0,
+              AIR: 0,
+              EAU: 0,
+            };
+            let soloCount = 0;
+            let coupleCount = 0;
+            for (const d of dossiers) {
+              if (d.type === 'COUPLE') coupleCount += 1;
+              else soloCount += 1;
+              const c1 = d.person1.calculation?.element.code;
+              if (c1 && c1 in counts) counts[c1] += 1;
+              const c2 = d.person2?.calculation?.element.code;
+              if (c2 && c2 in counts) counts[c2] += 1;
+            }
+            const totalElem = counts.TERRE + counts.FEU + counts.AIR + counts.EAU;
+            const totalTypes = soloCount + coupleCount;
+            const elemMeta: Array<{ code: 'TERRE' | 'FEU' | 'AIR' | 'EAU'; label: string; bar: string }> = [
+              { code: 'TERRE', label: 'Terre', bar: 'bg-[#854D0E] dark:bg-[#CA8A04]' },
+              { code: 'FEU', label: 'Feu', bar: 'bg-[#B91C1C] dark:bg-[#EF4444]' },
+              { code: 'AIR', label: 'Air', bar: 'bg-[#0369A1] dark:bg-[#38BDF8]' },
+              { code: 'EAU', label: 'Eau', bar: 'bg-[#073521] dark:bg-[#4ADE80]' },
+            ];
+            return (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div className="lg:col-span-8 rounded-xl border border-[#DDD3BE] dark:border-[#1E352A] bg-[#FFFDF8] dark:bg-[#0F1F18] p-5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-semibold text-[#14201A] dark:text-[#F4F1E8]">
+                      Répartition par élément ({totalElem} profil{totalElem > 1 ? 's' : ''})
+                    </h3>
+                    <span className="text-[11px] text-[#66736C] dark:text-[#98A9A0]">
+                      Calculs maghrébins
+                    </span>
+                  </div>
+                  <div className="space-y-2.5">
+                    {elemMeta.map((el) => {
+                      const count = counts[el.code];
+                      const pct = totalElem > 0 ? Math.round((count / totalElem) * 100) : 0;
+                      return (
+                        <div key={el.code} className="space-y-1">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className={`inline-flex items-center gap-1.5 font-medium ${ELEMENT_STYLES[el.code].text}`}>
+                              <ElementIcon code={el.code} className="w-3.5 h-3.5" />
+                              {el.label}
+                            </span>
+                            <span className="font-mono-num text-[11px] text-[#55635B] dark:text-[#A9B9B0]">
+                              {count} ({pct}%)
+                            </span>
+                          </div>
+                          <div className="h-2 w-full rounded-full bg-[#EFEADF] dark:bg-[#172B22] overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all duration-300 ${el.bar}`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="lg:col-span-4 rounded-xl border border-[#DDD3BE] dark:border-[#1E352A] bg-[#FFFDF8] dark:bg-[#0F1F18] p-5 flex flex-col justify-between gap-4">
+                  <div>
+                    <h3 className="text-xs font-semibold text-[#14201A] dark:text-[#F4F1E8]">
+                      Personnelle vs Couple
+                    </h3>
+                    <p className="mt-1 text-[11px] text-[#66736C] dark:text-[#98A9A0]">
+                      Répartition des {totalTypes} souscription{totalTypes > 1 ? 's' : ''}
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    <div className="flex h-3 w-full rounded-full overflow-hidden bg-[#EFEADF] dark:bg-[#172B22]">
+                      <div
+                        className="bg-[#073521] dark:bg-[#C9A23F] transition-all duration-300"
+                        style={{
+                          width: `${totalTypes > 0 ? Math.round((soloCount / totalTypes) * 100) : 0}%`,
+                        }}
+                      />
+                      <div
+                        className="bg-[#B91C1C] dark:bg-[#F87171] transition-all duration-300"
+                        style={{
+                          width: `${totalTypes > 0 ? Math.round((coupleCount / totalTypes) * 100) : 0}%`,
+                        }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] font-mono-num">
+                      <span className="text-[#073521] dark:text-[#E5C976]">
+                        Personnelle : {soloCount}
+                      </span>
+                      <span className="text-[#B91C1C] dark:text-[#F87171]">
+                        Couple : {coupleCount}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleExportCsv()}
+                    disabled={exportingCsv}
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-[#073521]/35 dark:border-[#C9A23F]/45 px-3 py-2 text-xs font-medium text-[#073521] dark:text-[#F3DF9E] hover:bg-[#F3ECE0] dark:hover:bg-[#172B22] cursor-pointer disabled:opacity-60"
+                  >
+                    <FileSpreadsheet className="w-4 h-4" />
+                    <span>{exportingCsv ? 'Export en cours...' : 'Exporter CSV (Excel)'}</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+
           <div className="rounded-xl border border-[#DDD3BE] dark:border-[#1E352A] bg-[#FFFDF8] dark:bg-[#0F1F18] overflow-hidden">
-            <div className="px-6 py-4 border-b border-[#EAE2D1] dark:border-[#1B3127] flex items-center justify-between">
-              <h2 className="font-display text-base font-semibold">Dernières inscriptions</h2>
-              <button
-                type="button"
-                onClick={() => setTab('dossiers')}
-                className="text-xs font-medium text-[#073521] dark:text-[#E5C976] hover:underline cursor-pointer"
-              >
-                Gérer tous les dossiers
-              </button>
+            <div className="px-6 py-4 border-b border-[#EAE2D1] dark:border-[#1B3127] flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display text-base font-semibold">
+                  Tous les utilisateurs souscrits ({dossiers.length})
+                </h2>
+                <p className="text-[11px] text-[#66736C] dark:text-[#98A9A0]">
+                  Visible exclusivement par vous. Communiquez via WhatsApp et validez le bouton{' '}
+                  <strong>Re-use</strong> ({formatDurationFr(settingsForm.renewalDurationHours)} à
+                  l’heure exacte de validation).
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => void handleExportCsv()}
+                  disabled={exportingCsv}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#D4C9B2] dark:border-[#244033] px-3 py-1.5 text-xs font-medium hover:bg-[#F3ECE0] dark:hover:bg-[#172B22] cursor-pointer disabled:opacity-60"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  <span>Exporter CSV</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab('dossiers')}
+                  className="text-xs font-medium text-[#073521] dark:text-[#E5C976] hover:underline cursor-pointer"
+                >
+                  Rechercher / filtrer
+                </button>
+              </div>
             </div>
-            {(stats?.recentDossiers || []).length === 0 ? (
+            {dossiers.length === 0 ? (
               <div className="p-8 text-center text-sm text-[#66736C] dark:text-[#98A9A0]">
-                Aucune souscription enregistrée pour le moment. Les vraies demandes apparaîtront ici.
+                Aucune souscription enregistrée pour le moment. Chaque nouvel inscrit apparaîtra ici
+                exclusivement pour le super administrateur.
               </div>
             ) : (
-              <div className="divide-y divide-[#EFE8DA] dark:divide-[#172B22]">
-                {stats?.recentDossiers.map((d) => (
-                  <button
-                    key={d.id}
-                    type="button"
-                    onClick={() => {
-                      setTab('dossiers');
-                      openDossier(d);
-                    }}
-                    className="w-full px-6 py-3 flex items-center justify-between gap-4 hover:bg-[#F7F2E7] dark:hover:bg-[#13261E] text-left cursor-pointer"
-                  >
-                    <div>
-                      <div className="text-sm font-medium">
-                        {d.person1.firstName} {d.person1.lastName}
-                        {d.person2 ? ` & ${d.person2.firstName} ${d.person2.lastName}` : ''}
-                      </div>
-                      <div className="text-[11px] font-mono-num text-[#66736C] dark:text-[#98A9A0]">
-                        {d.id} · {d.type === 'COUPLE' ? 'Couple' : 'Personnelle'} ·{' '}
-                        {formatDateTimeFr(d.createdAt)}
-                      </div>
-                    </div>
-                    <span className="text-xs font-medium text-[#073521] dark:text-[#E5C976]">
-                      {DOSSIER_STATUS_LABELS[d.status]}
-                    </span>
-                  </button>
-                ))}
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="border-b border-[#EAE2D1] dark:border-[#1B3127] text-left text-[#5E6C64] dark:text-[#94A59C]">
+                      <th className="px-5 py-3 font-medium">Utilisateur / Dossier</th>
+                      <th className="px-4 py-3 font-medium">Contact</th>
+                      <th className="px-4 py-3 font-medium">Statut &amp; accès</th>
+                      <th className="px-4 py-3 font-medium">Expiration exacte</th>
+                      <th className="px-5 py-3 font-medium text-right">Communiquer &amp; Re-use</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#EFE8DA] dark:divide-[#172B22]">
+                    {dossiers.map((d) => (
+                      <tr key={d.id} className="hover:bg-[#F7F2E7] dark:hover:bg-[#13261E]">
+                        <td className="px-5 py-3">
+                          <div className="text-sm font-medium text-[#14201A] dark:text-[#F4F1E8]">
+                            {d.person1.firstName} {d.person1.lastName}
+                            {d.person2 ? ` & ${d.person2.firstName} ${d.person2.lastName}` : ''}
+                          </div>
+                          <div className="text-[11px] font-mono-num text-[#66736C] dark:text-[#98A9A0]">
+                            {d.id} · {d.type === 'COUPLE' ? 'Couple' : 'Personnelle'}
+                            {d.person1.calculation
+                              ? ` · PM ${d.person1.calculation.total} (${d.person1.calculation.element.name})`
+                              : ''}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 font-mono-num text-[11px]">
+                          <div>{d.person1.whatsapp || '—'}</div>
+                          {d.person1.email && (
+                            <div className="text-[#66736C] dark:text-[#98A9A0]">{d.person1.email}</div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 space-y-1">
+                          <span
+                            className={`inline-block rounded border px-2 py-0.5 text-[10px] font-medium ${
+                              PAYMENT_STATUS_STYLES[d.paymentStatus]
+                            }`}
+                          >
+                            {PAYMENT_STATUS_LABELS[d.paymentStatus]}
+                          </span>
+                          {d.renewedCount > 0 && (
+                            <div className="text-[10px] text-[#166534] dark:text-[#4ADE80]">
+                              Réutilisé {d.renewedCount}×
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 font-mono-num text-[11px] whitespace-nowrap">
+                          {formatDateTimeFr(d.accessExpiresAt)}
+                          {d.renewalRequest && (
+                            <div className="text-[10px] text-[#B45309] dark:text-[#FBBF24]">
+                              Réf. {d.renewalRequest.reference}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-5 py-3">
+                          <div className="flex flex-wrap items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void (async () => {
+                                  try {
+                                    const res = await api.getWhatsAppDraft(token, d.id, 'person1');
+                                    openDossier(d);
+                                    setDraftModal(res);
+                                  } catch (err) {
+                                    setFeedback({ type: 'err', text: (err as Error).message });
+                                  }
+                                })()
+                              }
+                              className="inline-flex items-center gap-1 rounded-md border border-[#073521]/35 dark:border-[#C9A23F]/45 px-2.5 py-1.5 text-[11px] font-medium text-[#073521] dark:text-[#F3DF9E] cursor-pointer"
+                            >
+                              <MessageCircle className="w-3.5 h-3.5" />
+                              <span>Communiquer</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void (async () => {
+                                  try {
+                                    const res = await api.approveDossierRenewal(token, d.id, {
+                                      hours: settingsForm.renewalDurationHours,
+                                      fromValidationTime: true,
+                                    });
+                                    await refreshDossierList();
+                                    setFeedback({
+                                      type: 'ok',
+                                      text: `Re-use validé pour ${d.person1.firstName} (${d.id}) : valable ${formatDurationFr(res.extendedHours)} jusqu’au ${formatDateTimeFr(res.accessExpiresAt)}.`,
+                                    });
+                                  } catch (err) {
+                                    setFeedback({ type: 'err', text: (err as Error).message });
+                                  }
+                                })()
+                              }
+                              className="inline-flex items-center gap-1 rounded-md bg-[#073521] dark:bg-[#C9A23F] px-2.5 py-1.5 text-[11px] font-semibold text-[#F8F5EE] dark:text-[#072417] cursor-pointer"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                              <span>Re-use ({formatDurationFr(settingsForm.renewalDurationHours)})</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openDossier(d)}
+                              className="rounded-md border border-[#D4C9B2] dark:border-[#244033] px-2.5 py-1.5 text-[11px] cursor-pointer"
+                            >
+                              Détails
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
           </div>
         </div>
+      )}
+
+      {/* 1b. Notifications Tab */}
+      {tab === 'notifications' && (
+        <NotificationPanel
+          title="Centre de notifications — Super Admin"
+          subtitle="Historique complet en direct des souscriptions, impressions, demandes Re-use et validations"
+          notifications={notifications}
+          unreadCount={unreadNotifCount}
+          onMarkAllRead={() => void handleMarkAdminNotificationsRead()}
+          onSelectDossier={handleOpenDossierById}
+        />
       )}
 
       {/* 2. Dossiers Tab */}
@@ -621,7 +1114,87 @@ export const AdminPage: React.FC<Props> = ({
                   </option>
                 ))}
               </select>
+              <select
+                value={dossierPaymentFilter}
+                onChange={(e) =>
+                  setDossierPaymentFilter(e.target.value as 'ALL' | PaymentStatus)
+                }
+                className="rounded-lg border border-[#D4C9B2] dark:border-[#244033] bg-[#FFFDF8] dark:bg-[#0F1F18] px-3 py-2 text-xs"
+              >
+                <option value="ALL">Tous accès Wave</option>
+                <option value="PAIEMENT_EN_ATTENTE">Wave à vérifier</option>
+                <option value="ESSAI_24H">Essai gratuit 24h</option>
+                <option value="RENOUVELE">Renouvelés</option>
+                <option value="EXPIRE">Expirés</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => void handleExportCsv()}
+                disabled={exportingCsv}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#073521] dark:bg-[#C9A23F] px-3.5 py-2 text-xs font-medium text-[#F8F5EE] dark:text-[#072417] cursor-pointer disabled:opacity-60"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>{exportingCsv ? 'Export...' : 'Exporter CSV'}</span>
+              </button>
             </div>
+          </div>
+
+          {/* Quick filter chips */}
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              {
+                label: 'Tous',
+                active:
+                  dossierTypeFilter === 'ALL' &&
+                  dossierStatusFilter === 'ALL' &&
+                  dossierPaymentFilter === 'ALL',
+                onClick: () => {
+                  setDossierTypeFilter('ALL');
+                  setDossierStatusFilter('ALL');
+                  setDossierPaymentFilter('ALL');
+                },
+              },
+              {
+                label: 'À valider Wave',
+                active: dossierPaymentFilter === 'PAIEMENT_EN_ATTENTE',
+                onClick: () => {
+                  setDossierTypeFilter('ALL');
+                  setDossierPaymentFilter('PAIEMENT_EN_ATTENTE');
+                },
+              },
+              {
+                label: 'Expirés',
+                active: dossierPaymentFilter === 'EXPIRE',
+                onClick: () => {
+                  setDossierTypeFilter('ALL');
+                  setDossierPaymentFilter('EXPIRE');
+                },
+              },
+              {
+                label: 'Couples',
+                active: dossierTypeFilter === 'COUPLE',
+                onClick: () => {
+                  setDossierTypeFilter('COUPLE');
+                  setDossierPaymentFilter('ALL');
+                },
+              },
+            ].map((chip) => (
+              <button
+                key={chip.label}
+                type="button"
+                onClick={chip.onClick}
+                className={`rounded-md border px-2.5 py-1 text-[11px] font-medium cursor-pointer transition-colors ${
+                  chip.active
+                    ? 'border-[#073521] bg-[#073521] text-[#F8F5EE] dark:border-[#C9A23F] dark:bg-[#C9A23F] dark:text-[#072417]'
+                    : 'border-[#D4C9B2] dark:border-[#244033] bg-[#FFFDF8] dark:bg-[#0F1F18] text-[#44524B] dark:text-[#C0CCC5]'
+                }`}
+              >
+                {chip.label}
+              </button>
+            ))}
+            <span className="text-[11px] text-[#66736C] dark:text-[#98A9A0] ml-auto font-mono-num">
+              {filteredDossiers.length} résultat{filteredDossiers.length > 1 ? 's' : ''}
+            </span>
           </div>
 
           <div className="rounded-xl border border-[#DDD3BE] dark:border-[#1E352A] bg-[#FFFDF8] dark:bg-[#0F1F18] overflow-hidden">
@@ -655,9 +1228,18 @@ export const AdminPage: React.FC<Props> = ({
                       <td className="px-4 py-3 text-xs">
                         {d.type === 'COUPLE' ? 'Couple' : 'Personnelle'}
                       </td>
-                      <td className="px-4 py-3 text-xs font-medium text-[#073521] dark:text-[#E5C976]">
-                        {DOSSIER_STATUS_LABELS[d.status]}
-                        {d.suspended ? ' (Suspendu)' : ''}
+                      <td className="px-4 py-3 text-xs space-y-1">
+                        <div className="font-medium text-[#073521] dark:text-[#E5C976]">
+                          {DOSSIER_STATUS_LABELS[d.status]}
+                          {d.suspended ? ' (Suspendu)' : ''}
+                        </div>
+                        <span
+                          className={`inline-block rounded border px-1.5 py-0.5 text-[10px] font-medium ${
+                            PAYMENT_STATUS_STYLES[d.paymentStatus]
+                          }`}
+                        >
+                          {PAYMENT_STATUS_LABELS[d.paymentStatus]}
+                        </span>
                       </td>
                       <td className="px-4 py-3 text-xs font-mono-num">
                         {d.person1.calculation
@@ -905,111 +1487,288 @@ export const AdminPage: React.FC<Props> = ({
 
       {/* 7. Settings & Backups Tab */}
       {tab === 'settings' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="rounded-xl border border-[#DDD3BE] dark:border-[#1E352A] bg-[#FFFDF8] dark:bg-[#0F1F18] p-6 space-y-4">
-            <h2 className="font-display text-lg font-semibold">Profil administrateur principal</h2>
-            <div className="divide-y divide-[#EAE2D1] dark:divide-[#1B3127] text-xs">
-              <div className="py-2 flex justify-between gap-4">
-                <span className="text-[#66736C] dark:text-[#98A9A0]">Nom</span>
-                <span className="font-medium">{authStatus?.adminName || 'Seydina Fall'}</span>
-              </div>
-              <div className="py-2 flex justify-between gap-4">
-                <span className="text-[#66736C] dark:text-[#98A9A0]">E-mail</span>
-                <span className="font-medium">{authStatus?.adminEmail || 'fallfatima001@gmail.com'}</span>
-              </div>
-              <div className="py-2 flex justify-between gap-4">
-                <span className="text-[#66736C] dark:text-[#98A9A0]">WhatsApp</span>
-                <span className="font-mono-num">{authStatus?.whatsapp || '+221 77 028 23 52'}</span>
-              </div>
-              <div className="py-2 flex justify-between gap-4">
-                <span className="text-[#66736C] dark:text-[#98A9A0]">Adresse</span>
-                <span className="font-medium">{authStatus?.address || 'Casamance, Bindjona'}</span>
-              </div>
-            </div>
-
-            <form
-              onSubmit={handleChangePassword}
-              className="pt-4 border-t border-[#EAE2D1] dark:border-[#1B3127] space-y-3"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="text-xs font-semibold">
-                  Sécurité &amp; mot de passe (ADMIN_PASSCODE)
-                </div>
-                <span className="text-[11px] font-medium text-[#526058] dark:text-[#A3B4AB]">
-                  {authStatus?.hasLocalHash
-                    ? 'Empreinte locale active'
-                    : authStatus?.envVarDetected
-                      ? 'Variable serveur active'
-                      : 'Non configuré'}
-                </span>
-              </div>
-              <p className="text-[11px] leading-relaxed text-[#66736C] dark:text-[#98A9A0]">
-                Définissez ou changez ici le mot de passe super administrateur de Seydina Fall. Il
-                est enregistré uniquement sous forme d’empreinte sécurisée (scrypt), jamais en
-                clair dans le code ni dans Git.
-              </p>
-              <input
-                type="password"
-                required
-                autoComplete="current-password"
-                placeholder="Mot de passe actuel"
-                value={pwForm.current}
-                onChange={(e) => setPwForm({ ...pwForm, current: e.target.value })}
-                className="w-full rounded-lg border border-[#D4C9B2] dark:border-[#244033] bg-[#F8F5EE] dark:bg-[#0A1712] px-3 py-2 text-xs"
-              />
-              <input
-                type="password"
-                required
-                autoComplete="new-password"
-                placeholder="Nouveau mot de passe (min. 10 car., lettres + chiffres)"
-                value={pwForm.next}
-                onChange={(e) => setPwForm({ ...pwForm, next: e.target.value })}
-                className="w-full rounded-lg border border-[#D4C9B2] dark:border-[#244033] bg-[#F8F5EE] dark:bg-[#0A1712] px-3 py-2 text-xs"
-              />
-              <button
-                type="submit"
-                className="rounded-lg bg-[#073521] dark:bg-[#C9A23F] px-4 py-2 text-xs font-medium text-[#F8F5EE] dark:text-[#072417] cursor-pointer"
-              >
-                Mettre à jour ADMIN_PASSCODE
-              </button>
-            </form>
-          </div>
-
-          <div className="rounded-xl border border-[#DDD3BE] dark:border-[#1E352A] bg-[#FFFDF8] dark:bg-[#0F1F18] p-6 space-y-4">
-            <div className="flex items-start gap-2.5">
-              <Database className="w-5 h-5 text-[#C9A23F] shrink-0 mt-0.5" />
+        <div className="space-y-6">
+          {/* Editable Official Info, Intervention Zones & Wave Pricing */}
+          <form
+            onSubmit={(e) => void handleSaveSettings(e)}
+            className="rounded-xl border border-[#DDD3BE] dark:border-[#1E352A] bg-[#FFFDF8] dark:bg-[#0F1F18] p-6 space-y-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EAE2D1] dark:border-[#1B3127] pb-4">
               <div>
-                <h2 className="font-display text-lg font-semibold">Sauvegardes JSON</h2>
+                <h2 className="font-display text-lg font-semibold">
+                  Paramètres officiels &amp; tarification Wave
+                </h2>
                 <p className="text-xs text-[#5E6C64] dark:text-[#98A9A0]">
-                  L’export inclut dossiers, règles de compatibilité, Abjad et bibliothèque (les
-                  mots de passe administrateur sont exclus de l’export).
+                  Modifiez à tout moment vos coordonnées, vos zones d’intervention, la durée
+                  gratuite et les frais de renouvellement.
                 </p>
               </div>
+              <button
+                type="submit"
+                disabled={savingSettings}
+                className="inline-flex items-center gap-2 rounded-lg bg-[#073521] dark:bg-[#C9A23F] px-4 py-2 text-xs font-medium text-[#F8F5EE] dark:text-[#072417] disabled:opacity-60 cursor-pointer"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>{savingSettings ? 'Enregistrement...' : 'Enregistrer tout'}</span>
+              </button>
             </div>
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={() => void handleExportBackup()}
-                className="inline-flex items-center gap-2 rounded-lg bg-[#073521] dark:bg-[#C9A23F] px-4 py-2.5 text-xs font-medium text-[#F8F5EE] dark:text-[#072417] cursor-pointer"
-              >
-                <Download className="w-4 h-4" />
-                <span>Télécharger sauvegarde</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => fileRef.current?.click()}
-                className="inline-flex items-center gap-2 rounded-lg border border-[#D4C9B2] dark:border-[#244033] px-4 py-2.5 text-xs font-medium cursor-pointer"
-              >
-                <Upload className="w-4 h-4" />
-                <span>Restaurer un JSON</span>
-              </button>
-              <input
-                ref={fileRef}
-                type="file"
-                accept="application/json,.json"
-                onChange={handleImportBackup}
-                className="hidden"
-              />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="space-y-1">
+                <label className="text-xs font-medium">Nom affiché</label>
+                <input
+                  type="text"
+                  required
+                  value={settingsForm.name}
+                  onChange={(e) => setSettingsForm({ ...settingsForm, name: e.target.value })}
+                  className="w-full rounded-lg border border-[#D4C9B2] dark:border-[#244033] bg-[#F8F5EE] dark:bg-[#0A1712] px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-medium">E-mail administrateur</label>
+                <input
+                  type="email"
+                  required
+                  value={settingsForm.email}
+                  onChange={(e) => setSettingsForm({ ...settingsForm, email: e.target.value })}
+                  className="w-full rounded-lg border border-[#D4C9B2] dark:border-[#244033] bg-[#F8F5EE] dark:bg-[#0A1712] px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-medium">Numéro officiel Wave (500 FCFA)</label>
+                <input
+                  type="tel"
+                  required
+                  value={settingsForm.officialPhone}
+                  onChange={(e) =>
+                    setSettingsForm({ ...settingsForm, officialPhone: e.target.value })
+                  }
+                  placeholder="+221 76 464 64 97"
+                  className="w-full rounded-lg border border-[#D4C9B2] dark:border-[#244033] bg-[#F8F5EE] dark:bg-[#0A1712] px-3 py-2 text-sm font-mono-num"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-medium">Numéro WhatsApp Super Admin</label>
+                <input
+                  type="tel"
+                  required
+                  value={settingsForm.whatsappPhone}
+                  onChange={(e) =>
+                    setSettingsForm({ ...settingsForm, whatsappPhone: e.target.value })
+                  }
+                  placeholder="+221 77 028 23 52"
+                  className="w-full rounded-lg border border-[#D4C9B2] dark:border-[#244033] bg-[#F8F5EE] dark:bg-[#0A1712] px-3 py-2 text-sm font-mono-num"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-medium">Adresse principale</label>
+                <input
+                  type="text"
+                  required
+                  value={settingsForm.address}
+                  onChange={(e) => setSettingsForm({ ...settingsForm, address: e.target.value })}
+                  placeholder="Casamance"
+                  className="w-full rounded-lg border border-[#D4C9B2] dark:border-[#244033] bg-[#F8F5EE] dark:bg-[#0A1712] px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-medium">Frais de renouvellement Wave (FCFA)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={1000000}
+                  required
+                  value={settingsForm.renewalFeeFcfa}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      renewalFeeFcfa: Number(e.target.value) || 0,
+                    })
+                  }
+                  className="w-full rounded-lg border border-[#D4C9B2] dark:border-[#244033] bg-[#F8F5EE] dark:bg-[#0A1712] px-3 py-2 text-sm font-mono-num"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-xs font-medium">Essai gratuit (h)</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={720}
+                    required
+                    value={settingsForm.trialDurationHours}
+                    onChange={(e) =>
+                      setSettingsForm({
+                        ...settingsForm,
+                        trialDurationHours: Number(e.target.value) || 24,
+                      })
+                    }
+                    className="w-full rounded-lg border border-[#D4C9B2] dark:border-[#244033] bg-[#F8F5EE] dark:bg-[#0A1712] px-3 py-2 text-sm font-mono-num"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-medium">Durée renouvl. (h)</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={8760}
+                    required
+                    value={settingsForm.renewalDurationHours}
+                    onChange={(e) =>
+                      setSettingsForm({
+                        ...settingsForm,
+                        renewalDurationHours: Number(e.target.value) || 24,
+                      })
+                    }
+                    className="w-full rounded-lg border border-[#D4C9B2] dark:border-[#244033] bg-[#F8F5EE] dark:bg-[#0A1712] px-3 py-2 text-sm font-mono-num"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Editable Service Zones */}
+            <div className="space-y-3 pt-2 border-t border-[#EAE2D1] dark:border-[#1B3127]">
+              <div className="flex items-center gap-2 text-xs font-semibold">
+                <MapPin className="w-4 h-4 text-[#C9A23F]" />
+                <span>Zones d’intervention directes (affichées aux souscripteurs)</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {settingsForm.serviceZones.map((zone) => (
+                  <span
+                    key={zone}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[#D4C9B2] dark:border-[#244033] bg-[#F8F5EE] dark:bg-[#0A1712] px-2.5 py-1 text-xs"
+                  >
+                    <span>{zone}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveZone(zone)}
+                      className="text-[#7C8981] hover:text-[#B91C1C] cursor-pointer"
+                      aria-label={`Retirer ${zone}`}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+              <div className="flex gap-2 max-w-md">
+                <input
+                  type="text"
+                  value={newZoneInput}
+                  onChange={(e) => setNewZoneInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddZone();
+                    }
+                  }}
+                  placeholder="Ajouter une ville ou région..."
+                  className="flex-1 rounded-lg border border-[#D4C9B2] dark:border-[#244033] bg-[#F8F5EE] dark:bg-[#0A1712] px-3 py-2 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddZone}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#073521] dark:border-[#C9A23F] px-3 py-2 text-xs font-medium text-[#073521] dark:text-[#F3DF9E] cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Ajouter</span>
+                </button>
+              </div>
+              <label className="inline-flex items-center gap-2 text-xs text-[#55635B] dark:text-[#A9B9B0] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={settingsForm.waveEnabled}
+                  onChange={(e) =>
+                    setSettingsForm({ ...settingsForm, waveEnabled: e.target.checked })
+                  }
+                />
+                <span>Afficher le renouvellement par Wave ({formatFcfa(settingsForm.renewalFeeFcfa)})</span>
+              </label>
+            </div>
+          </form>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="rounded-xl border border-[#DDD3BE] dark:border-[#1E352A] bg-[#FFFDF8] dark:bg-[#0F1F18] p-6 space-y-4">
+              <form onSubmit={handleChangePassword} className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-sm font-semibold">
+                    Sécurité &amp; mot de passe (ADMIN_PASSCODE)
+                  </div>
+                  <span className="text-[11px] font-medium text-[#526058] dark:text-[#A3B4AB]">
+                    {authStatus?.hasLocalHash
+                      ? 'Empreinte locale active'
+                      : authStatus?.envVarDetected
+                        ? 'Variable serveur active'
+                        : 'Non configuré'}
+                  </span>
+                </div>
+                <p className="text-[11px] leading-relaxed text-[#66736C] dark:text-[#98A9A0]">
+                  Définissez ou changez ici le mot de passe super administrateur de Seydina Fall. Il
+                  est enregistré uniquement sous forme d’empreinte sécurisée (scrypt), jamais en
+                  clair dans le code ni dans Git.
+                </p>
+                <input
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  placeholder="Mot de passe actuel"
+                  value={pwForm.current}
+                  onChange={(e) => setPwForm({ ...pwForm, current: e.target.value })}
+                  className="w-full rounded-lg border border-[#D4C9B2] dark:border-[#244033] bg-[#F8F5EE] dark:bg-[#0A1712] px-3 py-2 text-xs"
+                />
+                <input
+                  type="password"
+                  required
+                  autoComplete="new-password"
+                  placeholder="Nouveau mot de passe (min. 10 car., lettres + chiffres)"
+                  value={pwForm.next}
+                  onChange={(e) => setPwForm({ ...pwForm, next: e.target.value })}
+                  className="w-full rounded-lg border border-[#D4C9B2] dark:border-[#244033] bg-[#F8F5EE] dark:bg-[#0A1712] px-3 py-2 text-xs"
+                />
+                <button
+                  type="submit"
+                  className="rounded-lg bg-[#073521] dark:bg-[#C9A23F] px-4 py-2 text-xs font-medium text-[#F8F5EE] dark:text-[#072417] cursor-pointer"
+                >
+                  Mettre à jour ADMIN_PASSCODE
+                </button>
+              </form>
+            </div>
+
+            <div className="rounded-xl border border-[#DDD3BE] dark:border-[#1E352A] bg-[#FFFDF8] dark:bg-[#0F1F18] p-6 space-y-4">
+              <div className="flex items-start gap-2.5">
+                <Database className="w-5 h-5 text-[#C9A23F] shrink-0 mt-0.5" />
+                <div>
+                  <h2 className="font-display text-lg font-semibold">Sauvegardes JSON</h2>
+                  <p className="text-xs text-[#5E6C64] dark:text-[#98A9A0]">
+                    L’export inclut dossiers, paramètres officiels, règles de compatibilité, Abjad et
+                    bibliothèque (les mots de passe administrateur sont exclus de l’export).
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => void handleExportBackup()}
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#073521] dark:bg-[#C9A23F] px-4 py-2.5 text-xs font-medium text-[#F8F5EE] dark:text-[#072417] cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Télécharger sauvegarde</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  className="inline-flex items-center gap-2 rounded-lg border border-[#D4C9B2] dark:border-[#244033] px-4 py-2.5 text-xs font-medium cursor-pointer"
+                >
+                  <Upload className="w-4 h-4" />
+                  <span>Restaurer un JSON</span>
+                </button>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="application/json,.json"
+                  onChange={handleImportBackup}
+                  className="hidden"
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -1039,6 +1798,80 @@ export const AdminPage: React.FC<Props> = ({
               >
                 <X className="w-5 h-5" />
               </button>
+            </div>
+
+            {/* Wave Access & Renewal Management */}
+            <div className="rounded-lg border border-[#B45309]/30 bg-[#FFFBEB] dark:bg-[#2B1F0A] p-4 space-y-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-2 font-semibold text-[#78350F] dark:text-[#FDE68A]">
+                  <Clock className="w-4 h-4" />
+                  <span>Accès &amp; paiement Wave</span>
+                </div>
+                <span
+                  className={`rounded border px-2 py-0.5 text-[11px] font-medium ${
+                    PAYMENT_STATUS_STYLES[activeDossier.paymentStatus]
+                  }`}
+                >
+                  {PAYMENT_STATUS_LABELS[activeDossier.paymentStatus]}
+                </span>
+              </div>
+              <div className="text-[#78350F] dark:text-[#FCD34D]">
+                Expire le : <strong>{formatDateTimeFr(activeDossier.accessExpiresAt)}</strong>
+                {activeDossier.renewedAt
+                  ? ` · Dernier Re-use validé le ${formatDateTimeFr(activeDossier.renewedAt)}`
+                  : ''}
+                {activeDossier.renewedCount > 0
+                  ? ` (${activeDossier.renewedCount}×)`
+                  : ''}
+              </div>
+              {activeDossier.renewalRequest && (
+                <div className="rounded border border-[#B45309]/25 bg-white/60 dark:bg-black/20 px-3 py-2 text-[#78350F] dark:text-[#FDE68A]">
+                  Demande Re-use client : <strong>Réf. {activeDossier.renewalRequest.reference}</strong> ·
+                  Tél. {activeDossier.renewalRequest.senderPhone} ·{' '}
+                  {formatFcfa(activeDossier.renewalRequest.amountFcfa)} (le{' '}
+                  {formatDateTimeFr(activeDossier.renewalRequest.requestedAt)})
+                </div>
+              )}
+              <div className="flex flex-wrap gap-2">
+                {[
+                  {
+                    label: `Valider Re-use (${formatDurationFr(settingsForm.renewalDurationHours)})`,
+                    hours: settingsForm.renewalDurationHours,
+                  },
+                  { label: 'Valider Re-use (24h)', hours: 24 },
+                  { label: 'Valider Re-use (30 jours)', hours: 720 },
+                ].map((opt) => (
+                  <button
+                    key={`${opt.label}-${opt.hours}`}
+                    type="button"
+                    onClick={() =>
+                      void (async () => {
+                        try {
+                          const res = await api.approveDossierRenewal(token, activeDossier.id, {
+                            hours: opt.hours,
+                            fromValidationTime: true,
+                          });
+                          await refreshDossierList(res.dossier);
+                          setFeedback({
+                            type: 'ok',
+                            text: `Re-use validé à l’heure exacte de validation : valable ${formatDurationFr(res.extendedHours)} (expire le ${formatDateTimeFr(res.accessExpiresAt)}).`,
+                          });
+                        } catch (err) {
+                          setFeedback({ type: 'err', text: (err as Error).message });
+                        }
+                      })()
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#073521] dark:bg-[#C9A23F] px-3 py-1.5 text-[11px] font-medium text-[#F8F5EE] dark:text-[#072417] cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>{opt.label}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="text-[11px] text-[#92400E] dark:text-[#FCD34D]">
+                La durée choisie (7 jours par défaut) démarre exactement à l’instant où vous
+                cliquez sur <strong>Valider Re-use</strong>.
+              </div>
             </div>
 
             {/* Step 1: Transcription verification */}

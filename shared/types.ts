@@ -35,6 +35,52 @@ export type CompatibilityStatus =
 
 export type PrivacyRequestType = 'ACCES' | 'RECTIFICATION' | 'SUPPRESSION';
 
+export type PaymentStatus = 'ESSAI_24H' | 'PAIEMENT_EN_ATTENTE' | 'RENOUVELE' | 'EXPIRE';
+
+export type NotificationRecipient = 'SUPER_ADMIN' | 'USER';
+
+export type NotificationType =
+  | 'NOUVELLE_SOUSCRIPTION'
+  | 'RESULTAT_PRET'
+  | 'RESULTAT_IMPRIME'
+  | 'RESULTAT_MIS_A_JOUR'
+  | 'DEMANDE_REUSE'
+  | 'REUSE_VALIDE'
+  | 'DEMANDE_CONFIDENTIALITE';
+
+export interface AppNotification {
+  id: string;
+  recipient: NotificationRecipient;
+  dossierId: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface RenewalRequest {
+  reference: string;
+  senderPhone: string;
+  amountFcfa: number;
+  requestedAt: string;
+}
+
+export interface AppSettings {
+  officialPhone: string;
+  whatsappPhone: string;
+  waveEnabled: boolean;
+  address: string;
+  serviceZones: string[];
+  renewalFeeFcfa: number;
+  trialDurationHours: number;
+  renewalDurationHours: number;
+}
+
+export interface PublicAppInfo extends AppSettings {
+  adminName: string;
+}
+
 export interface RoleDefinition {
   code: UserRole;
   label: string;
@@ -187,6 +233,12 @@ export interface SubscriptionDossier {
   resultValidatedAt: string | null;
   transmittedAt: string | null;
   transmissionChannel: 'WHATSAPP' | 'EMAIL' | 'ESPACE_PRIVE' | null;
+  paymentStatus: PaymentStatus;
+  accessExpiresAt: string;
+  accessGrantedHours: number;
+  renewalRequest: RenewalRequest | null;
+  renewedAt: string | null;
+  renewedCount: number;
   createdAt: string;
   updatedAt: string;
   suspended: boolean;
@@ -312,7 +364,11 @@ export interface AdminDashboardStats {
   completedCount: number;
   transmittedCount: number;
   archivedCount: number;
+  pendingRenewalsCount: number;
+  activeTrialsCount: number;
+  expiredCount: number;
   openPrivacyRequests: number;
+  unreadNotificationsCount: number;
   recentDossiers: PublicDossier[];
   recentAudit: AuditLogEntry[];
 }
@@ -324,7 +380,10 @@ export interface StoreSnapshot {
   elements: ElementCorrespondence[];
   compatibilityRules: CompatibilityRule[];
   compatibilityRulesVersion: string;
+  appSettings: AppSettings;
   subscriptions: SubscriptionDossier[];
+  notifications: AppNotification[];
+  passwordCounters: Record<string, number>;
   privacyRequests: PrivacyRequest[];
   adminAuth: AdminCredentialState;
   analyses: AnalysisRecord[];

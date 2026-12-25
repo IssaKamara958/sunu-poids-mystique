@@ -9,6 +9,7 @@ import {
   KeyRound,
   LayoutDashboard,
   Menu,
+  MessageCircle,
   Moon,
   Plus,
   Scale,
@@ -132,6 +133,7 @@ interface Props {
   currentUserName: string;
   currentRole: RoleDefinition;
   isAdminAuthenticated?: boolean;
+  whatsappPhone?: string;
   children: React.ReactNode;
 }
 
@@ -145,8 +147,15 @@ export const SidebarLayout: React.FC<Props> = ({
   currentUserName,
   currentRole,
   isAdminAuthenticated = false,
+  whatsappPhone = '+221 77 028 23 52',
   children,
 }) => {
+  const waDigits = whatsappPhone.replace(/\D/g, '');
+  const waHref = waDigits
+    ? `https://wa.me/${waDigits}?text=${encodeURIComponent(
+        'Assalamou alaykoum Seydina Fall, je vous contacte depuis Sunu Poids Mystique.'
+      )}`
+    : null;
   const currentNav = NAV_ITEMS.find((n) => n.id === activeRoute) || NAV_ITEMS[0];
   const visibleItems = isAdminAuthenticated
     ? NAV_ITEMS
@@ -336,6 +345,21 @@ export const SidebarLayout: React.FC<Props> = ({
           {children}
         </main>
       </div>
+
+      {/* Discreet Floating WhatsApp Support Button (hidden on print & admin workspace) */}
+      {!isAdminAuthenticated && waHref && (
+        <a
+          href={waHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Contacter Seydina Fall sur WhatsApp (${whatsappPhone})`}
+          title={`Assistance WhatsApp : ${whatsappPhone}`}
+          className="no-print fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full border border-[#C9A23F]/45 bg-[#073521] dark:bg-[#10422C] px-4 py-2.5 text-xs font-medium text-[#FDFBF4] shadow-lg hover:bg-[#0B4B2F] dark:hover:bg-[#145539] transition-colors"
+        >
+          <MessageCircle className="w-4 h-4 text-[#E5C976]" />
+          <span className="hidden sm:inline">WhatsApp</span>
+        </a>
+      )}
     </div>
   );
 };

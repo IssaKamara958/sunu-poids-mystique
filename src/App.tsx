@@ -60,6 +60,22 @@ export default function App() {
   // Super Admin session token lives strictly in React memory (never localStorage/sessionStorage)
   const [adminToken, setAdminToken] = useState<string | null>(null);
   const [adminName, setAdminName] = useState<string>('Seydina Fall');
+  const [whatsappPhone, setWhatsappPhone] = useState<string>('+221 77 028 23 52');
+
+  useEffect(() => {
+    let active = true;
+    api
+      .getPublicInfo()
+      .then((info) => {
+        if (active && info.whatsappPhone) setWhatsappPhone(info.whatsappPhone);
+      })
+      .catch(() => {
+        // keep default
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const isSuperAdmin = Boolean(adminToken);
 
@@ -227,6 +243,7 @@ export default function App() {
         currentUserName={session.userName}
         currentRole={currentRole}
         isAdminAuthenticated={isSuperAdmin}
+        whatsappPhone={whatsappPhone}
       >
         {isSuperAdmin && loadError && (
           <div className="mb-6 rounded-xl border border-[#B91C1C]/35 bg-[#FEF2F2] dark:bg-[#3A1212] p-4 text-sm text-[#991B1B] dark:text-[#FCA5A5] flex items-center justify-between gap-4">

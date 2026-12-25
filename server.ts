@@ -16,6 +16,7 @@ import {
 import {
   ADMIN_PROFILE_DEFAULTS,
   createInitialStore,
+  DEFAULT_APP_SETTINGS,
   INITIAL_ELEMENTS,
   ROLE_DEFINITIONS,
 } from './shared/seedData.ts';
@@ -23,6 +24,8 @@ import type {
   AbjadLetter,
   AdminDashboardStats,
   AnalysisRecord,
+  AppNotification,
+  AppSettings,
   ArticleStatus,
   AuditLogEntry,
   CompatibilityRule,
@@ -32,9 +35,12 @@ import type {
   ElementCode,
   ElementCorrespondence,
   KnowledgeArticle,
+  NotificationRecipient,
+  NotificationType,
   PersonProfile,
   PrivacyRequest,
   PrivacyRequestType,
+  PublicAppInfo,
   PublicDossier,
   QualityTestCase,
   SexOption,
@@ -111,15 +117,107 @@ function verifyPlainSecret(input: string, envSecret: string): boolean {
   return crypto.timingSafeEqual(a, b);
 }
 
-function generateAccessCode(): string {
-  // Unambiguous uppercase alphanumeric code (10 chars)
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const bytes = crypto.randomBytes(10);
-  let out = '';
-  for (let i = 0; i < 10; i++) {
-    out += alphabet[bytes[i] % alphabet.length];
+function formatProperNoSpaces(raw: string): string {
+  const words = raw
+    .trim()
+    .split(/[\s\-_'’]+/)
+    .map((w) => w.replace(/[^\p{L}\p{N}]/gu, ''))
+    .filter(Boolean);
+  return words
+    .map((w) => w.charAt(0).toLocaleUpperCase('fr-FR') + w.slice(1).toLocaleLowerCase('fr-FR'))
+    .join('');
+}
+
+function buildUserPasswordBase(firstName: string, lastName: string): string {
+  const combined = `${formatProperNoSpaces(firstName)}${formatProperNoSpaces(lastName)}`;
+  return combined || 'Utilisateur';
+}
+
+function allocateUserPassword(
+  store: StoreSnapshot,
+  firstName: string,
+  lastName: string
+): { accessCode: string; passwordSuffix: string | null } {
+  const base = buildUserPasswordBase(firstName, lastName);
+  const baseKey = base.toLocaleLowerCase('fr-FR');
+  if (!store.passwordCounters || typeof store.passwordCounters !== 'object') {
+    store.passwordCounters = {};
   }
-  return out;
+  const existingCount = store.subscriptions.filter(
+    (d) =>
+      buildUserPasswordBase(d.person1.firstName, d.person1.lastName).toLocaleLowerCase('fr-FR') ===
+      baseKey
+  ).length;
+  const nextIndex = Math.max(existingCount, store.passwordCounters[baseKey] ?? 0);
+  const passwordSuffix = nextIndex === 0 ? null : String(nextIndex - 1);
+  const accessCode = passwordSuffix === null ? base : `${base}${passwordSuffix}`;
+  store.passwordCounters[baseKey] = nextIndex + 1;
+  return { accessCode, passwordSuffix };
+}
+
+function verifyDossierAccessCode(rawInput: string, storedHash: string | null): boolean {
+  if (!storedHash) return false;
+  const trimmed = rawInput.trim();
+  if (!trimmed) return false;
+  const compact = trimmed.replace(/\s+/g, '');
+  if (verifySecretHash(compact, storedHash)) return true;
+  if (verifySecretHash(compact.toLocaleLowerCase('fr-FR'), storedHash)) return true;
+  if (verifySecretHash(compact.toUpperCase(), storedHash)) return true;
+  return verifySecretHash(trimmed, storedHash);
+}
+
+function createNotification(
+  store: StoreSnapshot,
+  recipient: NotificationRecipient,
+  dossierId: string,
+  type: NotificationType,
+  title: string,
+  message: string
+): AppNotification {
+  if (!Array.isArray(store.notifications)) {
+    store.notifications = [];
+  }
+  const notif: AppNotification = {
+    id: `NTF-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`,
+    recipient,
+    dossierId,
+    type,
+    title: title.slice(0, 140),
+    message: message.slice(0, 500),
+    read: false,
+    createdAt: new Date().toISOString(),
+  };
+  store.notifications.unshift(notif);
+  if (store.notifications.length > 500) {
+    store.notifications.length = 500;
+  }
+  return notif;
+}
+
+function getUserNotifications(store: StoreSnapshot, dossierId: string): {
+  notifications: AppNotification[];
+  unreadCount: number;
+} {
+  const list = (store.notifications || [])
+    .filter((n) => n.recipient === 'USER' && n.dossierId === dossierId)
+    .slice(0, 50);
+  return {
+    notifications: list,
+    unreadCount: list.filter((n) => !n.read).length,
+  };
+}
+
+function getAdminNotifications(store: StoreSnapshot): {
+  notifications: AppNotification[];
+  unreadCount: number;
+} {
+  const list = (store.notifications || [])
+    .filter((n) => n.recipient === 'SUPER_ADMIN')
+    .slice(0, 100);
+  return {
+    notifications: list,
+    unreadCount: list.filter((n) => !n.read).length,
+  };
 }
 
 function stripSensitiveDossier(d: SubscriptionDossier): PublicDossier {
@@ -127,15 +225,48 @@ function stripSensitiveDossier(d: SubscriptionDossier): PublicDossier {
   return safe;
 }
 
-function maskDossierForSubscriber(d: SubscriptionDossier): PublicDossier {
+function normalizePhoneDigits(raw: unknown): string {
+  return String(raw || '').replace(/\D/g, '');
+}
+
+function getAccessRemainingSeconds(d: SubscriptionDossier): number {
+  if (d.suspended) return 0;
+  const expiresMs = Date.parse(d.accessExpiresAt);
+  if (!Number.isFinite(expiresMs)) return 0;
+  return Math.max(0, Math.floor((expiresMs - Date.now()) / 1000));
+}
+
+function isAccessActive(d: SubscriptionDossier): boolean {
+  return getAccessRemainingSeconds(d) > 0;
+}
+
+function buildPublicAppInfo(store: StoreSnapshot): PublicAppInfo {
+  const s = store.appSettings || DEFAULT_APP_SETTINGS;
+  return {
+    adminName: store.adminAuth.name,
+    officialPhone: s.officialPhone,
+    whatsappPhone: s.whatsappPhone || DEFAULT_APP_SETTINGS.whatsappPhone,
+    waveEnabled: s.waveEnabled,
+    address: s.address,
+    serviceZones: Array.isArray(s.serviceZones) ? s.serviceZones : [...DEFAULT_APP_SETTINGS.serviceZones],
+    renewalFeeFcfa: s.renewalFeeFcfa,
+    trialDurationHours: s.trialDurationHours,
+    renewalDurationHours: s.renewalDurationHours,
+  };
+}
+
+function maskDossierForSubscriber(d: SubscriptionDossier, accessActive: boolean): PublicDossier {
   const safe = stripSensitiveDossier(d);
   const released =
     d.status === 'RESULTAT_VALIDE' ||
     d.status === 'RESULTAT_PRET' ||
     d.status === 'RESULTAT_TRANSMIS';
-  if (!released) {
+  const effectivePaymentStatus =
+    !accessActive && d.paymentStatus !== 'PAIEMENT_EN_ATTENTE' ? 'EXPIRE' : d.paymentStatus;
+  if (!released || !accessActive) {
     return {
       ...safe,
+      paymentStatus: effectivePaymentStatus,
       adminNotes: '',
       compatibility: null,
       person1: {
@@ -150,13 +281,130 @@ function maskDossierForSubscriber(d: SubscriptionDossier): PublicDossier {
         : null,
     };
   }
-  return safe;
+  return {
+    ...safe,
+    paymentStatus: effectivePaymentStatus,
+  };
+}
+
+function sanitizeServiceZones(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [...DEFAULT_APP_SETTINGS.serviceZones];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    const clean = String(item || '').trim().slice(0, 60);
+    if (clean && !seen.has(clean.toLowerCase())) {
+      seen.add(clean.toLowerCase());
+      out.push(clean);
+    }
+  }
+  return out.slice(0, 50);
+}
+
+function sanitizeAppSettings(raw: Partial<AppSettings> | undefined): AppSettings {
+  const base = DEFAULT_APP_SETTINGS;
+  const fee = Number(raw?.renewalFeeFcfa);
+  const trialH = Number(raw?.trialDurationHours);
+  const renewH = Number(raw?.renewalDurationHours);
+  return {
+    officialPhone:
+      typeof raw?.officialPhone === 'string' && sanitizePhone(raw.officialPhone)
+        ? sanitizePhone(raw.officialPhone)
+        : base.officialPhone,
+    whatsappPhone:
+      typeof raw?.whatsappPhone === 'string' && sanitizePhone(raw.whatsappPhone)
+        ? sanitizePhone(raw.whatsappPhone)
+        : base.whatsappPhone,
+    waveEnabled: typeof raw?.waveEnabled === 'boolean' ? raw.waveEnabled : base.waveEnabled,
+    address:
+      typeof raw?.address === 'string' && raw.address.trim()
+        ? raw.address.trim().slice(0, 120)
+        : base.address,
+    serviceZones:
+      Array.isArray(raw?.serviceZones) && raw.serviceZones.length > 0
+        ? sanitizeServiceZones(raw.serviceZones)
+        : [...base.serviceZones],
+    renewalFeeFcfa:
+      Number.isFinite(fee) && fee >= 0 && fee <= 1_000_000 ? Math.round(fee) : base.renewalFeeFcfa,
+    trialDurationHours:
+      Number.isFinite(trialH) && trialH >= 1 && trialH <= 720 ? Math.round(trialH) : base.trialDurationHours,
+    renewalDurationHours:
+      Number.isFinite(renewH) && renewH >= 1 && renewH <= 8760
+        ? Math.round(renewH)
+        : base.renewalDurationHours,
+  };
 }
 
 function migrateStoreIfNeeded(raw: Partial<StoreSnapshot>): StoreSnapshot {
   const base = createInitialStore();
+  const isUpgradingFromOldDefaults =
+    raw.schemaVersion !== '2.1.0' &&
+    raw.schemaVersion !== '2.2.0' &&
+    raw.schemaVersion !== '2.3.0' &&
+    raw.schemaVersion !== '2.4.0';
+  const isUpgradingTo220 =
+    raw.schemaVersion !== '2.2.0' &&
+    raw.schemaVersion !== '2.3.0' &&
+    raw.schemaVersion !== '2.4.0';
+  const isUpgradingTo240 = raw.schemaVersion !== '2.4.0';
+  const rawWhatsapp = raw.adminAuth?.whatsapp || ADMIN_PROFILE_DEFAULTS.whatsapp;
+  const rawAddress = raw.adminAuth?.address || ADMIN_PROFILE_DEFAULTS.address;
+
+  const migratedWhatsapp = isUpgradingTo240
+    ? DEFAULT_APP_SETTINGS.whatsappPhone
+    : rawWhatsapp;
+  const migratedAddress =
+    isUpgradingFromOldDefaults && rawAddress.trim().toLowerCase() === 'casamance, bindjona'
+      ? ADMIN_PROFILE_DEFAULTS.address
+      : rawAddress;
+
+  const appSettings = sanitizeAppSettings(raw.appSettings);
+  if (isUpgradingFromOldDefaults && !raw.appSettings) {
+    appSettings.officialPhone = DEFAULT_APP_SETTINGS.officialPhone;
+    appSettings.address = migratedAddress;
+  }
+  if (isUpgradingTo240 && !raw.appSettings?.whatsappPhone) {
+    appSettings.whatsappPhone = DEFAULT_APP_SETTINGS.whatsappPhone;
+  }
+  // Upgrade old default 24h paid renewal duration to 7 days (168h)
+  if (isUpgradingTo220 && appSettings.renewalDurationHours === 24) {
+    appSettings.renewalDurationHours = 168;
+  }
+
+  const migratedSubscriptions: SubscriptionDossier[] = Array.isArray(raw.subscriptions)
+    ? raw.subscriptions.map((d) => {
+        const createdMs = Date.parse(d.createdAt || '') || Date.now();
+        const trialHours =
+          typeof d.accessGrantedHours === 'number' && d.accessGrantedHours > 0
+            ? d.accessGrantedHours
+            : appSettings.trialDurationHours;
+        const accessExpiresAt =
+          typeof d.accessExpiresAt === 'string' && Number.isFinite(Date.parse(d.accessExpiresAt))
+            ? d.accessExpiresAt
+            : new Date(createdMs + trialHours * 3600_000).toISOString();
+        return {
+          ...d,
+          paymentStatus: d.paymentStatus || 'ESSAI_24H',
+          accessExpiresAt,
+          accessGrantedHours: trialHours,
+          renewalRequest: d.renewalRequest ?? null,
+          renewedAt: d.renewedAt ?? null,
+          renewedCount: typeof d.renewedCount === 'number' ? d.renewedCount : 0,
+        };
+      })
+    : [];
+
+  const migratedCounters: Record<string, number> =
+    raw.passwordCounters && typeof raw.passwordCounters === 'object'
+      ? { ...raw.passwordCounters }
+      : {};
+  for (const d of migratedSubscriptions) {
+    const k = buildUserPasswordBase(d.person1.firstName, d.person1.lastName).toLocaleLowerCase('fr-FR');
+    migratedCounters[k] = Math.max(migratedCounters[k] ?? 0, 0);
+  }
+
   const upgraded: StoreSnapshot = {
-    schemaVersion: '2.0.0',
+    schemaVersion: '2.4.0',
     exportedAt: raw.exportedAt || new Date().toISOString(),
     abjadVersions:
       Array.isArray(raw.abjadVersions) && raw.abjadVersions.length > 0
@@ -171,14 +419,17 @@ function migrateStoreIfNeeded(raw: Partial<StoreSnapshot>): StoreSnapshot {
         ? raw.compatibilityRules
         : INITIAL_COMPATIBILITY_RULES,
     compatibilityRulesVersion: raw.compatibilityRulesVersion || 'compat-v1',
-    subscriptions: Array.isArray(raw.subscriptions) ? raw.subscriptions : [],
+    appSettings,
+    subscriptions: migratedSubscriptions,
+    notifications: Array.isArray(raw.notifications) ? raw.notifications : [],
+    passwordCounters: migratedCounters,
     privacyRequests: Array.isArray(raw.privacyRequests) ? raw.privacyRequests : [],
     adminAuth: raw.adminAuth?.email
       ? {
           email: raw.adminAuth.email,
           name: raw.adminAuth.name || ADMIN_PROFILE_DEFAULTS.name,
-          whatsapp: raw.adminAuth.whatsapp || ADMIN_PROFILE_DEFAULTS.whatsapp,
-          address: raw.adminAuth.address || ADMIN_PROFILE_DEFAULTS.address,
+          whatsapp: migratedWhatsapp,
+          address: migratedAddress,
           passwordHash: raw.adminAuth.passwordHash ?? null,
           updatedAt: raw.adminAuth.updatedAt ?? null,
         }
@@ -194,7 +445,7 @@ function migrateStoreIfNeeded(raw: Partial<StoreSnapshot>): StoreSnapshot {
   };
 
   // Non-destructive update of default v1 element colors to updated v2 specification
-  if (raw.schemaVersion !== '2.0.0') {
+  if (raw.schemaVersion !== '2.0.0' && raw.schemaVersion !== '2.1.0') {
     upgraded.elements = upgraded.elements.map((el) => {
       if (el.version === 'elements-v1') {
         const nextDef = INITIAL_ELEMENTS.find((d) => d.code === el.code);
@@ -228,7 +479,7 @@ function ensureStore(): StoreSnapshot {
     const raw = fs.readFileSync(STORE_PATH, 'utf-8');
     const parsed = JSON.parse(raw) as Partial<StoreSnapshot>;
     const migrated = migrateStoreIfNeeded(parsed);
-    if (parsed.schemaVersion !== '2.0.0') {
+    if (parsed.schemaVersion !== '2.4.0') {
       saveStore(migrated);
     }
     return migrated;
@@ -460,7 +711,24 @@ async function startServer() {
 
   // --- Public Health & Reference ---
   api.get('/health', (_req, res) => {
-    res.json({ status: 'ok', service: 'Sunu Poids Mystique API', version: '2.0.0' });
+    res.json({ status: 'ok', service: 'Sunu Poids Mystique API', version: '2.4.0' });
+  });
+
+  api.get('/public/info', (_req, res) => {
+    res.json(buildPublicAppInfo(store));
+  });
+
+  // Lightweight live preview for subscription form (no admin data or collision counts leaked)
+  api.post('/public/preview-transcription', (req, res) => {
+    const firstName = String(req.body?.firstName || '').trim().slice(0, 80);
+    const lastName = String(req.body?.lastName || '').trim().slice(0, 80);
+    const prop = firstName ? proposeArabicTranscription(firstName) : { primary: '', source: 'phonetique' as const };
+    const passwordPreview = firstName || lastName ? buildUserPasswordBase(firstName, lastName) : '';
+    res.json({
+      proposedArabic: prop.primary || '',
+      source: prop.source,
+      passwordPreview,
+    });
   });
 
   // --- Super Admin Only: Roles, Compatibility Rules & Pedagogical Dashboard ---
@@ -751,7 +1019,7 @@ async function startServer() {
     res.json({ updated: true });
   });
 
-  // --- Public Subscriptions (Personal & Couple) ---
+  // --- Public Subscriptions (Instant Self-Service Personal & Couple with 24h Access) ---
   api.post('/subscriptions', (req, res) => {
     const type: SubscriptionType =
       String(req.body?.type || '').toUpperCase() === 'COUPLE' ? 'COUPLE' : 'PERSONNELLE';
@@ -759,7 +1027,7 @@ async function startServer() {
 
     if (!consentGiven) {
       res.status(400).json({
-        error: 'Veuillez accepter le traitement confidentiel de vos renseignements avant de valider.',
+        error: 'Veuillez accepter les conditions d’utilisation confidentielle avant de continuer.',
       });
       return;
     }
@@ -771,11 +1039,24 @@ async function startServer() {
       });
       return;
     }
-    if (type === 'PERSONNELLE' && !sanitizePhone(p1Input.whatsapp)) {
-      res.status(400).json({
-        error: 'Le numéro WhatsApp est requis pour la souscription personnelle.',
-      });
-      return;
+
+    const p1Digits = normalizePhoneDigits(p1Input.whatsapp);
+    const renewalInfo = buildPublicAppInfo(store);
+
+    // Prevent endless free 24h trials on the exact same WhatsApp number after expiration
+    if (p1Digits.length >= 8) {
+      const expiredForPhone = store.subscriptions.find(
+        (d) => normalizePhoneDigits(d.person1.whatsapp) === p1Digits && !isAccessActive(d)
+      );
+      if (expiredForPhone) {
+        res.status(402).json({
+          error: `Votre période gratuite de ${renewalInfo.trialDurationHours}h a déjà été utilisée avec ce numéro (${expiredForPhone.id}). Veuillez renouveler votre accès par Wave (${renewalInfo.renewalFeeFcfa} FCFA au ${renewalInfo.officialPhone}).`,
+          code: 'RENEWAL_REQUIRED',
+          existingDossierId: expiredForPhone.id,
+          renewalInfo,
+        });
+        return;
+      }
     }
 
     let person2: PersonProfile | null = null;
@@ -783,7 +1064,7 @@ async function startServer() {
       const p2Input = req.body?.person2 || {};
       if (!String(p2Input.lastName || '').trim() || !String(p2Input.firstName || '').trim()) {
         res.status(400).json({
-          error: 'Le nom et le prénom de la personne 2 sont obligatoires pour une souscription en couple.',
+          error: 'Le nom et le prénom de la personne 2 sont obligatoires pour une analyse de couple.',
         });
         return;
       }
@@ -792,65 +1073,183 @@ async function startServer() {
 
     const person1 = buildPersonProfile(p1Input);
     const activeVersion = getActiveVersion(store);
-    const id = formatDossierId(store.nextDossierSeq++);
-    const accessCode = generateAccessCode();
-    const now = new Date().toISOString();
 
-    // Never finalize or reveal definitive results automatically before Seydina Fall validates transcription & calculation
+    // Automatic Abjad calculation & compatibility immediately upon subscription
+    let calc1: ReturnType<typeof calculateAbjad>;
+    let elem1: ElementCorrespondence;
+    try {
+      if (!person1.arabicText.trim()) {
+        res.status(400).json({
+          error: `Impossible de transcrire automatiquement le prénom « ${person1.firstName} ». Saisissez son écriture arabe dans le champ facultatif.`,
+        });
+        return;
+      }
+      calc1 = calculateAbjad(person1.arabicText, activeVersion.letters, activeVersion.version);
+      elem1 = store.elements.find((e) => e.code === calc1.elementCode) || store.elements[0];
+      person1.calculation = { ...calc1, element: { ...elem1 } };
+      person1.transcriptionStatus = person1.transcriptionSource === 'manuelle' ? 'SAISIE_DIRECTE' : 'VALIDEE';
+      person1.transcriptionMethod =
+        person1.transcriptionSource === 'manuelle'
+          ? 'Saisie arabe directe (calcul automatique immédiat)'
+          : person1.transcriptionSource === 'dictionnaire'
+            ? 'Translittération automatique — lexique (modifiable par Seydina Fall)'
+            : 'Approximation phonétique automatique (modifiable par Seydina Fall)';
+      person1.validatedBy = 'Calcul automatique instantané';
+    } catch (err) {
+      if (err instanceof AbjadValidationError) {
+        res.status(400).json({
+          error: `Transcription arabe invalide pour ${person1.firstName} : ${err.message}`,
+          unsupportedChars: err.unsupportedChars,
+        });
+        return;
+      }
+      res.status(500).json({ error: 'Erreur lors du calcul automatique du poids mystique.' });
+      return;
+    }
+
+    let compatibility = null;
+    if (type === 'COUPLE' && person2) {
+      try {
+        if (!person2.arabicText.trim()) {
+          res.status(400).json({
+            error: `Impossible de transcrire automatiquement le prénom « ${person2.firstName} ». Saisissez son écriture arabe dans le champ facultatif.`,
+          });
+          return;
+        }
+        const calc2 = calculateAbjad(person2.arabicText, activeVersion.letters, activeVersion.version);
+        const elem2 = store.elements.find((e) => e.code === calc2.elementCode) || store.elements[0];
+        person2.calculation = { ...calc2, element: { ...elem2 } };
+        person2.transcriptionStatus = person2.transcriptionSource === 'manuelle' ? 'SAISIE_DIRECTE' : 'VALIDEE';
+        person2.transcriptionMethod =
+          person2.transcriptionSource === 'manuelle'
+            ? 'Saisie arabe directe (calcul automatique immédiat)'
+            : person2.transcriptionSource === 'dictionnaire'
+              ? 'Translittération automatique — lexique (modifiable par Seydina Fall)'
+              : 'Approximation phonétique automatique (modifiable par Seydina Fall)';
+        person2.validatedBy = 'Calcul automatique instantané';
+
+        compatibility = evaluateCompatibility(
+          elem1.code,
+          person1.sex,
+          elem2.code,
+          person2.sex,
+          store.compatibilityRules,
+          store.compatibilityRulesVersion
+        );
+      } catch (err) {
+        if (err instanceof AbjadValidationError) {
+          res.status(400).json({
+            error: `Transcription arabe invalide pour ${person2.firstName} : ${err.message}`,
+            unsupportedChars: err.unsupportedChars,
+          });
+          return;
+        }
+        res.status(500).json({ error: 'Erreur lors du calcul automatique du couple.' });
+        return;
+      }
+    }
+
+    const id = formatDossierId(store.nextDossierSeq++);
+    const { accessCode, passwordSuffix } = allocateUserPassword(
+      store,
+      person1.firstName,
+      person1.lastName
+    );
+    const nowMs = Date.now();
+    const now = new Date(nowMs).toISOString();
+    const trialHours = store.appSettings.trialDurationHours;
+    const accessExpiresAt = new Date(nowMs + trialHours * 3600_000).toISOString();
+
     const dossier: SubscriptionDossier = {
       id,
       type,
-      status: 'TRANSCRIPTION_A_VALIDER',
+      status: 'RESULTAT_VALIDE',
       consentGiven: true,
-      accessCodeHash: hashSecret(accessCode),
+      accessCodeHash: hashSecret(accessCode.toLocaleLowerCase('fr-FR')),
       person1,
       person2,
-      compatibility: null,
+      compatibility,
       abjadVersion: activeVersion.version,
       compatibilityRulesVersion: store.compatibilityRulesVersion,
       adminNotes: '',
-      resultValidatedBy: null,
-      resultValidatedAt: null,
-      transmittedAt: null,
-      transmissionChannel: null,
+      resultValidatedBy: 'Calcul automatique (ajustable par Seydina Fall)',
+      resultValidatedAt: now,
+      transmittedAt: now,
+      transmissionChannel: 'ESPACE_PRIVE',
+      paymentStatus: 'ESSAI_24H',
+      accessExpiresAt,
+      accessGrantedHours: trialHours,
+      renewalRequest: null,
+      renewedAt: null,
+      renewedCount: 0,
       createdAt: now,
       updatedAt: now,
       suspended: false,
     };
 
     store.subscriptions.unshift(dossier);
+
+    const subscriberDisplay =
+      type === 'COUPLE' && person2
+        ? `${person1.firstName} ${person1.lastName} & ${person2.firstName} ${person2.lastName}`
+        : `${person1.firstName} ${person1.lastName}`;
+    const summaryLabel =
+      type === 'COUPLE' && person2?.calculation && compatibility
+        ? `PM1=${calc1.total} (${elem1.name}) · PM2=${person2.calculation.total} (${person2.calculation.element.name}) · ${compatibility.label}`
+        : `PM=${calc1.total} (reste ${calc1.remainder} · ${elem1.name})`;
+
+    createNotification(
+      store,
+      'SUPER_ADMIN',
+      id,
+      'NOUVELLE_SOUSCRIPTION',
+      `Nouvelle souscription (${type === 'COUPLE' ? 'Couple' : 'Personnelle'})`,
+      `${subscriberDisplay} (${id}) vient de souscrire — ${summaryLabel}${person1.whatsapp ? ` · ${person1.whatsapp}` : ''}.`
+    );
+    createNotification(
+      store,
+      'USER',
+      id,
+      'RESULTAT_PRET',
+      'Votre résultat complet est prêt',
+      `Bienvenue ${person1.firstName} ! Votre dossier ${id} est actif pendant ${trialHours}h (${summaryLabel}). Mot de passe de suivi : ${accessCode}.`
+    );
+
     appendAudit(
       store,
       `${person1.firstName} ${person1.lastName}`,
       'USER',
-      type === 'COUPLE' ? 'NOUVELLE_SOUSCRIPTION_COUPLE' : 'NOUVELLE_SOUSCRIPTION_PERSONNELLE',
+      type === 'COUPLE' ? 'NOUVELLE_SOUSCRIPTION_COUPLE_INSTANTANEE' : 'NOUVELLE_SOUSCRIPTION_INSTANTANEE',
       'Souscriptions',
       '—',
-      `${id} (transcription à valider)`,
+      `${id} · PM1=${calc1.total} (${elem1.name}) · Essai ${trialHours}h`,
       'SUCCES',
-      'Enregistrement initial avec consentement confidentiel.'
+      'Intégration et calcul automatiques immédiats avec notifications doubles (user + superAdmin).'
     );
     saveStore(store);
 
-    // Return plaintext access code ONCE so subscriber can save it securely
+    const remainingSeconds = getAccessRemainingSeconds(dossier);
+    const userNotifs = getUserNotifications(store, id);
     res.status(201).json({
       dossierId: id,
       accessCode,
-      type,
-      status: dossier.status,
-      proposedArabic1: person1.proposedArabic,
-      proposedArabic2: person2?.proposedArabic ?? null,
-      createdAt: now,
-      message:
-        'Votre demande a bien été enregistrée. Conservez précieusement votre numéro de dossier et votre code secret pour suivre la validation par Seydina Fall.',
+      passwordSuffix,
+      dossier: stripSensitiveDossier(dossier),
+      accessActive: true,
+      accessExpired: false,
+      accessRemainingSeconds: remainingSeconds,
+      renewalInfo,
+      notifications: userNotifs.notifications,
+      unreadCount: userNotifs.unreadCount,
+      message: `Votre analyse complète est disponible immédiatement pendant ${trialHours}h. Votre mot de passe de suivi est : ${accessCode}${passwordSuffix !== null ? ` (suffixe « ${passwordSuffix} » ajouté car ce prénom et nom existent déjà)` : ''}.`,
     });
   });
 
-  // Subscriber private lookup (strictly requires dossierId + hashed accessCode)
+  // Subscriber private lookup (strictly requires dossierId + hashed accessCode + enforces 24h expiration)
   api.post('/subscriptions/lookup', (req, res) => {
     const ip = req.ip || 'unknown';
     const rlKey = `dossier-lookup:${ip}`;
-    if (!checkRateLimit(rlKey, 8, 15 * 60 * 1000)) {
+    if (!checkRateLimit(rlKey, 10, 15 * 60 * 1000)) {
       res.status(429).json({
         error: 'Trop de tentatives. Veuillez patienter 15 minutes.',
       });
@@ -858,32 +1257,230 @@ async function startServer() {
     }
 
     const dossierId = String(req.body?.dossierId || '').trim().toUpperCase();
-    const accessCode = String(req.body?.accessCode || '').trim().toUpperCase();
+    const accessCode = String(req.body?.accessCode || '').trim();
     if (!dossierId || !accessCode) {
-      res.status(400).json({ error: 'Numéro de dossier et code secret requis.' });
+      res.status(400).json({ error: 'Numéro de dossier et mot de passe de suivi requis.' });
       return;
     }
 
     const found = store.subscriptions.find((d) => d.id.toUpperCase() === dossierId);
-    if (!found || !verifySecretHash(accessCode, found.accessCodeHash)) {
+    if (!found || !verifyDossierAccessCode(accessCode, found.accessCodeHash)) {
       recordFailure(rlKey, 15 * 60 * 1000);
-      res.status(401).json({ error: 'Numéro de dossier ou code secret invalide.' });
+      res.status(401).json({ error: 'Numéro de dossier ou mot de passe de suivi invalide.' });
       return;
     }
 
     clearFailures(rlKey);
-    res.json({ dossier: maskDossierForSubscriber(found) });
+    const remainingSeconds = getAccessRemainingSeconds(found);
+    const accessActive = remainingSeconds > 0;
+    const userNotifs = getUserNotifications(store, found.id);
+    res.json({
+      dossier: maskDossierForSubscriber(found, accessActive),
+      accessActive,
+      accessExpired: !accessActive,
+      accessRemainingSeconds: remainingSeconds,
+      renewalInfo: buildPublicAppInfo(store),
+      notifications: userNotifs.notifications,
+      unreadCount: userNotifs.unreadCount,
+    });
+  });
+
+  // Subscriber notifications & read receipt
+  api.post('/subscriptions/notifications', (req, res) => {
+    const dossierId = String(req.body?.dossierId || '').trim().toUpperCase();
+    const accessCode = String(req.body?.accessCode || '').trim();
+    const found = store.subscriptions.find((d) => d.id.toUpperCase() === dossierId);
+    if (!found || !verifyDossierAccessCode(accessCode, found.accessCodeHash)) {
+      res.status(401).json({ error: 'Authentification du dossier invalide.' });
+      return;
+    }
+    res.json(getUserNotifications(store, found.id));
+  });
+
+  api.post('/subscriptions/notifications/read', (req, res) => {
+    const dossierId = String(req.body?.dossierId || '').trim().toUpperCase();
+    const accessCode = String(req.body?.accessCode || '').trim();
+    const notifId = typeof req.body?.id === 'string' ? req.body.id : null;
+    const found = store.subscriptions.find((d) => d.id.toUpperCase() === dossierId);
+    if (!found || !verifyDossierAccessCode(accessCode, found.accessCodeHash)) {
+      res.status(401).json({ error: 'Authentification du dossier invalide.' });
+      return;
+    }
+    let changed = false;
+    for (const n of store.notifications || []) {
+      if (n.recipient === 'USER' && n.dossierId === found.id && !n.read) {
+        if (!notifId || n.id === notifId) {
+          n.read = true;
+          changed = true;
+        }
+      }
+    }
+    if (changed) saveStore(store);
+    res.json(getUserNotifications(store, found.id));
+  });
+
+  // Notify BOTH superAdmin and user when the subscriber prints their result
+  api.post('/subscriptions/notify-print', (req, res) => {
+    const dossierId = String(req.body?.dossierId || '').trim().toUpperCase();
+    const accessCode = String(req.body?.accessCode || '').trim();
+    const found = store.subscriptions.find((d) => d.id.toUpperCase() === dossierId);
+    if (!found || !verifyDossierAccessCode(accessCode, found.accessCodeHash)) {
+      res.status(401).json({ error: 'Authentification du dossier invalide.' });
+      return;
+    }
+
+    const displayName =
+      found.type === 'COUPLE' && found.person2
+        ? `${found.person1.firstName} ${found.person1.lastName} & ${found.person2.firstName} ${found.person2.lastName}`
+        : `${found.person1.firstName} ${found.person1.lastName}`;
+    const timeLabel = new Date().toLocaleString('fr-FR', {
+      dateStyle: 'short',
+      timeStyle: 'short',
+    });
+
+    createNotification(
+      store,
+      'SUPER_ADMIN',
+      found.id,
+      'RESULTAT_IMPRIME',
+      'Résultat imprimé par un souscripteur',
+      `${displayName} (${found.id}) a imprimé son rapport complet le ${timeLabel}.`
+    );
+    createNotification(
+      store,
+      'USER',
+      found.id,
+      'RESULTAT_IMPRIME',
+      'Impression enregistrée',
+      `Votre rapport complet (${found.id}) a été préparé pour impression le ${timeLabel}.`
+    );
+    appendAudit(
+      store,
+      displayName,
+      'USER',
+      'IMPRESSION_RAPPORT_USER',
+      'Souscriptions',
+      found.id,
+      `Rapport imprimé le ${timeLabel}`,
+      'SUCCES',
+      'Notification transmise au super administrateur et à l’utilisateur.'
+    );
+    saveStore(store);
+
+    const userNotifs = getUserNotifications(store, found.id);
+    res.status(201).json({
+      notified: true,
+      notifications: userNotifs.notifications,
+      unreadCount: userNotifs.unreadCount,
+    });
+  });
+
+  // Subscriber Wave renewal declaration (manual verification by Seydina Fall — never self-activates)
+  api.post('/subscriptions/request-renewal', (req, res) => {
+    const dossierId = String(req.body?.dossierId || '').trim().toUpperCase();
+    const accessCode = String(req.body?.accessCode || '').trim();
+    const reference = String(req.body?.reference || '').trim().slice(0, 80);
+    const senderPhone = sanitizePhone(req.body?.senderPhone);
+
+    const found = store.subscriptions.find((d) => d.id.toUpperCase() === dossierId);
+    if (!found || !verifyDossierAccessCode(accessCode, found.accessCodeHash)) {
+      res.status(401).json({ error: 'Authentification du dossier invalide.' });
+      return;
+    }
+    const isOneClickReuse = Boolean(req.body?.oneClickReuse);
+    if (!isOneClickReuse && !reference && !senderPhone) {
+      res.status(400).json({
+        error: 'Indiquez la référence de transaction Wave ou le numéro de téléphone émetteur.',
+      });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const fee = store.appSettings.renewalFeeFcfa;
+    found.paymentStatus = 'PAIEMENT_EN_ATTENTE';
+    found.renewalRequest = {
+      reference: reference || 'Non précisée',
+      senderPhone: senderPhone || found.person1.whatsapp || 'Non précisé',
+      amountFcfa: fee,
+      requestedAt: now,
+    };
+    found.updatedAt = now;
+
+    createNotification(
+      store,
+      'SUPER_ADMIN',
+      found.id,
+      'DEMANDE_REUSE',
+      'Demande Re-use Wave reçue',
+      `${found.person1.firstName} ${found.person1.lastName} (${found.id}) demande un Re-use (${fee} FCFA · Réf. ${found.renewalRequest.reference} · Tél. ${found.renewalRequest.senderPhone}).`
+    );
+    createNotification(
+      store,
+      'USER',
+      found.id,
+      'DEMANDE_REUSE',
+      'Demande Re-use transmise',
+      `Votre demande de réutilisation (${fee} FCFA Wave) pour le dossier ${found.id} a été transmise à ${store.adminAuth.name}.`
+    );
+
+    appendAudit(
+      store,
+      `${found.person1.firstName} ${found.person1.lastName}`,
+      'USER',
+      'DEMANDE_RENOUVELLEMENT_WAVE',
+      'Paiements',
+      found.id,
+      `${fee} FCFA · Réf: ${found.renewalRequest.reference} · Tél: ${found.renewalRequest.senderPhone}`,
+      'SUCCES',
+      'Déclaration de paiement Wave enregistrée (en attente de vérification manuelle par Seydina Fall).'
+    );
+    saveStore(store);
+
+    const waDigits = normalizePhoneDigits(
+      store.appSettings.whatsappPhone || store.adminAuth.whatsapp || store.appSettings.officialPhone
+    );
+    const reuseDaysLabel =
+      store.appSettings.renewalDurationHours % 24 === 0
+        ? `${store.appSettings.renewalDurationHours / 24} jours`
+        : `${store.appSettings.renewalDurationHours}h`;
+    const waProofText = [
+      `Assalamou alaykoum ${store.adminAuth.name},`,
+      `Je clique sur Re-use pour demander une réutilisation (${reuseDaysLabel}) sur Sunu Poids Mystique.`,
+      `Dossier : ${found.id}`,
+      `Montant Wave : ${fee} FCFA (numéro Wave : ${store.appSettings.officialPhone})`,
+      `Référence : ${found.renewalRequest.reference}`,
+      `Téléphone émetteur : ${found.renewalRequest.senderPhone}`,
+    ].join('\n');
+    const waProofUrl = waDigits
+      ? `https://wa.me/${waDigits}?text=${encodeURIComponent(waProofText)}`
+      : `https://wa.me/?text=${encodeURIComponent(waProofText)}`;
+
+    const remainingSeconds = getAccessRemainingSeconds(found);
+    const accessActive = remainingSeconds > 0;
+    const userNotifs = getUserNotifications(store, found.id);
+    res.status(201).json({
+      dossier: maskDossierForSubscriber(found, accessActive),
+      accessActive,
+      accessExpired: !accessActive,
+      accessRemainingSeconds: remainingSeconds,
+      renewalInfo: buildPublicAppInfo(store),
+      notifications: userNotifs.notifications,
+      unreadCount: userNotifs.unreadCount,
+      waProofUrl,
+      message:
+        'Votre demande de renouvellement a été transmise à Seydina Fall. Votre accès sera réactivé après vérification manuelle du transfert Wave.',
+    });
   });
 
   // Subscriber privacy / data rights request (access, rectification, deletion)
   api.post('/subscriptions/privacy-request', (req, res) => {
     const dossierId = String(req.body?.dossierId || '').trim().toUpperCase();
-    const accessCode = String(req.body?.accessCode || '').trim().toUpperCase();
+    const accessCode = String(req.body?.accessCode || '').trim();
     const type = String(req.body?.type || 'ACCES').toUpperCase() as PrivacyRequestType;
     const message = String(req.body?.message || '').trim().slice(0, 600);
 
     const found = store.subscriptions.find((d) => d.id.toUpperCase() === dossierId);
-    if (!found || !verifySecretHash(accessCode, found.accessCodeHash)) {
+    if (!found || !verifyDossierAccessCode(accessCode, found.accessCodeHash)) {
       res.status(401).json({ error: 'Authentification du dossier invalide.' });
       return;
     }
@@ -901,6 +1498,22 @@ async function startServer() {
       adminNote: '',
     };
     store.privacyRequests.unshift(request);
+    createNotification(
+      store,
+      'SUPER_ADMIN',
+      found.id,
+      'DEMANDE_CONFIDENTIALITE',
+      `Demande de confidentialité (${safeType})`,
+      `${found.person1.firstName} ${found.person1.lastName} (${found.id}) : ${request.message}`
+    );
+    createNotification(
+      store,
+      'USER',
+      found.id,
+      'DEMANDE_CONFIDENTIALITE',
+      'Demande de confidentialité enregistrée',
+      `Votre demande ${request.id} (${safeType}) a bien été transmise à ${store.adminAuth.name}.`
+    );
     appendAudit(
       store,
       `${found.person1.firstName} ${found.person1.lastName}`,
@@ -945,15 +1558,105 @@ async function startServer() {
       completedCount: all.filter((d) => completedStatuses.includes(d.status)).length,
       transmittedCount: all.filter((d) => d.status === 'RESULTAT_TRANSMIS').length,
       archivedCount: all.filter((d) => d.status === 'ARCHIVE').length,
+      pendingRenewalsCount: all.filter((d) => d.paymentStatus === 'PAIEMENT_EN_ATTENTE').length,
+      activeTrialsCount: all.filter((d) => d.paymentStatus === 'ESSAI_24H' && isAccessActive(d)).length,
+      expiredCount: all.filter((d) => !isAccessActive(d)).length,
       openPrivacyRequests: store.privacyRequests.filter((p) => p.status === 'EN_ATTENTE').length,
+      unreadNotificationsCount: getAdminNotifications(store).unreadCount,
       recentDossiers: all.slice(0, 8).map(stripSensitiveDossier),
       recentAudit: store.auditLogs.slice(0, 10),
     };
     res.json(stats);
   });
 
+  api.get('/admin/notifications', requireAdmin, (_req, res) => {
+    res.json(getAdminNotifications(store));
+  });
+
+  api.post('/admin/notifications/read', requireAdmin, (req, res) => {
+    const notifId = typeof req.body?.id === 'string' ? req.body.id : null;
+    let changed = false;
+    for (const n of store.notifications || []) {
+      if (n.recipient === 'SUPER_ADMIN' && !n.read) {
+        if (!notifId || n.id === notifId) {
+          n.read = true;
+          changed = true;
+        }
+      }
+    }
+    if (changed) saveStore(store);
+    res.json(getAdminNotifications(store));
+  });
+
   api.get('/admin/dossiers', requireAdmin, (_req, res) => {
     res.json({ dossiers: store.subscriptions.map(stripSensitiveDossier) });
+  });
+
+  // Formula-injection-safe UTF-8 CSV export for French Excel (Super Admin only)
+  api.get('/admin/dossiers/export-csv', requireAdmin, (_req, res) => {
+    const csvCell = (raw: unknown): string => {
+      let val = String(raw ?? '').replace(/\r?\n/g, ' ').trim();
+      if (/^[=+\-@\t\r]/.test(val)) {
+        val = `'${val}`;
+      }
+      return `"${val.replace(/"/g, '""')}"`;
+    };
+    const header = [
+      'Dossier',
+      'Type',
+      'Prénom 1',
+      'Nom 1',
+      'WhatsApp',
+      'E-mail',
+      'Ville',
+      'PM 1',
+      'Élément 1',
+      'Personne 2',
+      'PM 2',
+      'Élément 2',
+      'Compatibilité',
+      'Statut accès',
+      'Expiration',
+      'Réf. Wave',
+      'Nb Re-use',
+      'Créé le',
+    ];
+    const rows = store.subscriptions.map((d) => [
+      d.id,
+      d.type,
+      d.person1.firstName,
+      d.person1.lastName,
+      d.person1.whatsapp || '',
+      d.person1.email || '',
+      d.person1.city || '',
+      d.person1.calculation?.total ?? '',
+      d.person1.calculation?.element.name ?? '',
+      d.person2 ? `${d.person2.firstName} ${d.person2.lastName}` : '',
+      d.person2?.calculation?.total ?? '',
+      d.person2?.calculation?.element.name ?? '',
+      d.compatibility?.label ?? '',
+      d.paymentStatus,
+      d.accessExpiresAt,
+      d.renewalRequest?.reference ?? '',
+      d.renewedCount ?? 0,
+      d.createdAt,
+    ]);
+    const csv = '\uFEFF' + [header, ...rows].map((row) => row.map(csvCell).join(';')).join('\r\n');
+    appendAudit(
+      store,
+      store.adminAuth.name,
+      'SUPER_ADMIN',
+      'EXPORT_CSV_DOSSIERS',
+      'Souscriptions',
+      '—',
+      `${store.subscriptions.length} dossiers exportés en CSV`,
+      'SUCCES',
+      'Export CSV sécurisé (protection formules actives).'
+    );
+    saveStore(store);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="sunu-poids-mystique-dossiers.csv"');
+    res.send(csv);
   });
 
   api.get('/admin/dossiers/:id', requireAdmin, (req, res) => {
@@ -1002,6 +1705,14 @@ async function startServer() {
     }
 
     found.updatedAt = new Date().toISOString();
+    createNotification(
+      store,
+      'USER',
+      found.id,
+      'RESULTAT_MIS_A_JOUR',
+      'Transcription arabe mise à jour',
+      `${store.adminAuth.name} a ${validate ? 'validé' : 'ajusté'} la transcription arabe de votre dossier ${found.id}.`
+    );
     appendAudit(
       store,
       store.adminAuth.name,
@@ -1059,6 +1770,14 @@ async function startServer() {
       found.status = 'EN_COURS_VERIFICATION';
       found.updatedAt = new Date().toISOString();
 
+      createNotification(
+        store,
+        'USER',
+        found.id,
+        'RESULTAT_MIS_A_JOUR',
+        'Calcul du poids mystique actualisé',
+        `${store.adminAuth.name} a recalculé votre dossier ${found.id} : PM1=${calc1.total} (${elem1.name}).`
+      );
       appendAudit(
         store,
         store.adminAuth.name,
@@ -1142,6 +1861,14 @@ async function startServer() {
     }
 
     found.updatedAt = new Date().toISOString();
+    createNotification(
+      store,
+      'USER',
+      found.id,
+      'RESULTAT_MIS_A_JOUR',
+      'Votre dossier a été mis à jour',
+      `${store.adminAuth.name} a mis à jour votre dossier ${found.id} (statut : ${found.status.replace(/_/g, ' ').toLowerCase()}).`
+    );
     appendAudit(
       store,
       store.adminAuth.name,
@@ -1170,16 +1897,51 @@ async function startServer() {
         ? `${found.person1.firstName} & ${found.person2.firstName}`
         : found.person1.firstName;
 
-    const message = [
-      `Bonjour ${firstName},`,
-      '',
-      'Votre analyse Sunu Poids Mystique est prête.',
-      `Numéro de dossier : ${found.id}`,
-      '',
-      'Votre résultat a été validé par Seydina Fall. Vous pouvez consulter votre rapport personnel à travers votre espace sécurisé avec votre code confidentiel.',
-      '',
-      'Merci pour votre confiance.',
-    ].join('\n');
+    const fee = store.appSettings.renewalFeeFcfa;
+    const officialPhone = store.appSettings.officialPhone;
+    const hours = found.accessGrantedHours || store.appSettings.renewalDurationHours;
+    const durLabel = hours % 24 === 0 ? `${hours / 24} jours` : `${hours}h`;
+    const expiryStr = new Date(found.accessExpiresAt).toLocaleString('fr-FR', {
+      dateStyle: 'short',
+      timeStyle: 'short',
+    });
+
+    const isPendingOrExpired =
+      found.paymentStatus === 'PAIEMENT_EN_ATTENTE' || !isAccessActive(found);
+
+    const message = isPendingOrExpired
+      ? [
+          `Assalamou alaykoum ${firstName},`,
+          '',
+          `Suite à votre demande de réutilisation (Re-use) sur Sunu Poids Mystique (dossier : ${found.id}),`,
+          `le renouvellement est de ${fee} FCFA via Wave au numéro officiel : ${officialPhone}.`,
+          '',
+          `Dès réception du transfert, je validerai votre accès pour ${durLabel} à partir de l’heure exacte de validation.`,
+          '',
+          store.adminAuth.name,
+        ].join('\n')
+      : found.paymentStatus === 'RENOUVELE'
+        ? [
+            `Assalamou alaykoum ${firstName},`,
+            '',
+            `Votre réutilisation (Re-use) sur Sunu Poids Mystique est validée.`,
+            `Numéro de dossier : ${found.id}`,
+            `Valable ${durLabel} — expire le : ${expiryStr}.`,
+            '',
+            'Vous pouvez consulter votre rapport dans « Suivre ma demande » avec votre code secret.',
+            '',
+            `Merci pour votre confiance — ${store.adminAuth.name}.`,
+          ].join('\n')
+        : [
+            `Bonjour ${firstName},`,
+            '',
+            'Votre analyse Sunu Poids Mystique est prête.',
+            `Numéro de dossier : ${found.id}`,
+            '',
+            `Votre rapport est accessible dans votre espace sécurisé avec votre code confidentiel (expire le ${expiryStr}).`,
+            '',
+            `Merci pour votre confiance — ${store.adminAuth.name}.`,
+          ].join('\n');
 
     const rawPhone =
       req.body?.target === 'person2' && found.person2?.whatsapp
@@ -1201,9 +1963,151 @@ async function startServer() {
     res.json({
       message,
       phone: rawPhone,
+      officialPhone: store.appSettings.officialPhone,
       waUrl,
       mailtoUrl,
       note: 'Lien de partage prérempli uniquement : aucun message n’est envoyé automatiquement sans validation manuelle.',
+    });
+  });
+
+  api.post('/admin/dossiers/:id/approve-renewal', requireAdmin, (req, res) => {
+    const found = store.subscriptions.find((d) => d.id === req.params.id);
+    if (!found) {
+      res.status(404).json({ error: 'Dossier introuvable.' });
+      return;
+    }
+
+    const rawHours = Number(req.body?.hours);
+    const hours =
+      Number.isFinite(rawHours) && rawHours >= 1 && rawHours <= 8760
+        ? Math.round(rawHours)
+        : store.appSettings.renewalDurationHours;
+    // Exact timestamp of Super Admin validation (7-day Re-use always starts at the exact validation time)
+    const nowMs = Date.now();
+    const fromValidationTime = req.body?.fromValidationTime !== false;
+    const baseMs = fromValidationTime
+      ? nowMs
+      : Math.max(nowMs, Date.parse(found.accessExpiresAt) || 0);
+    const nextExpiry = new Date(baseMs + hours * 3600_000).toISOString();
+    const now = new Date(nowMs).toISOString();
+
+    found.paymentStatus = 'RENOUVELE';
+    found.accessExpiresAt = nextExpiry;
+    found.accessGrantedHours = hours;
+    found.renewedAt = now;
+    found.renewedCount = (found.renewedCount || 0) + 1;
+    found.suspended = false;
+    found.updatedAt = now;
+
+    if (typeof req.body?.note === 'string' && req.body.note.trim()) {
+      found.adminNotes = [found.adminNotes, req.body.note.trim()].filter(Boolean).join('\n').slice(0, 1500);
+    }
+
+    const durationLabel = hours % 24 === 0 ? `${hours / 24} jour(s)` : `${hours}h`;
+    const expiryLabel = new Date(nextExpiry).toLocaleString('fr-FR', {
+      dateStyle: 'short',
+      timeStyle: 'short',
+    });
+    createNotification(
+      store,
+      'SUPER_ADMIN',
+      found.id,
+      'REUSE_VALIDE',
+      `Re-use validé (${durationLabel})`,
+      `${found.person1.firstName} ${found.person1.lastName} (${found.id}) — expire le ${expiryLabel}.`
+    );
+    createNotification(
+      store,
+      'USER',
+      found.id,
+      'REUSE_VALIDE',
+      `Votre accès Re-use (${durationLabel}) est activé !`,
+      `${store.adminAuth.name} a validé votre réutilisation pour le dossier ${found.id}. Votre rapport complet est accessible et imprimable jusqu’au ${expiryLabel}.`
+    );
+    appendAudit(
+      store,
+      store.adminAuth.name,
+      'SUPER_ADMIN',
+      'VALIDATION_REUSE_WAVE',
+      'Paiements',
+      found.id,
+      `Re-use validé le ${now} pour ${durationLabel} (expire le ${nextExpiry})`,
+      'SUCCES',
+      String(
+        req.body?.note ||
+          `Réutilisation payante (${store.appSettings.renewalFeeFcfa} FCFA Wave) validée manuellement — valable ${durationLabel} à l’heure exacte de validation.`
+      )
+    );
+    saveStore(store);
+
+    res.json({
+      dossier: stripSensitiveDossier(found),
+      extendedHours: hours,
+      validatedAt: now,
+      accessExpiresAt: nextExpiry,
+    });
+  });
+
+  // --- Admin General Settings (editable anytime by Seydina Fall) ---
+  api.get('/admin/settings', requireAdmin, (_req, res) => {
+    res.json({
+      admin: {
+        name: store.adminAuth.name,
+        email: store.adminAuth.email,
+        whatsapp: store.adminAuth.whatsapp,
+        address: store.adminAuth.address,
+      },
+      settings: store.appSettings,
+    });
+  });
+
+  api.put('/admin/settings', requireAdmin, (req, res) => {
+    const body = req.body || {};
+    const prevSummary = `${store.adminAuth.name} · ${store.appSettings.officialPhone} · ${store.appSettings.address} · ${store.appSettings.renewalFeeFcfa} FCFA`;
+
+    if (typeof body.name === 'string' && body.name.trim()) {
+      store.adminAuth.name = body.name.trim().slice(0, 80);
+    }
+    if (typeof body.email === 'string' && body.email.trim().includes('@')) {
+      store.adminAuth.email = body.email.trim().toLowerCase().slice(0, 120);
+    }
+
+    const nextSettings = sanitizeAppSettings({
+      officialPhone: body.officialPhone ?? store.appSettings.officialPhone,
+      whatsappPhone: body.whatsappPhone ?? store.appSettings.whatsappPhone,
+      waveEnabled: body.waveEnabled ?? store.appSettings.waveEnabled,
+      address: body.address ?? store.appSettings.address,
+      serviceZones: body.serviceZones ?? store.appSettings.serviceZones,
+      renewalFeeFcfa: body.renewalFeeFcfa ?? store.appSettings.renewalFeeFcfa,
+      trialDurationHours: body.trialDurationHours ?? store.appSettings.trialDurationHours,
+      renewalDurationHours: body.renewalDurationHours ?? store.appSettings.renewalDurationHours,
+    });
+
+    store.appSettings = nextSettings;
+    store.adminAuth.whatsapp = nextSettings.whatsappPhone;
+    store.adminAuth.address = nextSettings.address;
+
+    appendAudit(
+      store,
+      store.adminAuth.name,
+      'SUPER_ADMIN',
+      'MISE_A_JOUR_PARAMETRES_OFFICIELS',
+      'Paramètres',
+      prevSummary,
+      `${store.adminAuth.name} · Wave ${nextSettings.officialPhone} · WA ${nextSettings.whatsappPhone} · ${nextSettings.address} · ${nextSettings.renewalFeeFcfa} FCFA`,
+      'SUCCES',
+      'Mise à jour des coordonnées officielles (Wave & WhatsApp), zones d’intervention et tarifs.'
+    );
+    saveStore(store);
+
+    res.json({
+      admin: {
+        name: store.adminAuth.name,
+        email: store.adminAuth.email,
+        whatsapp: store.adminAuth.whatsapp,
+        address: store.adminAuth.address,
+      },
+      settings: store.appSettings,
     });
   });
 
@@ -1901,7 +2805,16 @@ async function startServer() {
     if (typeof incoming.compatibilityRulesVersion === 'string') {
       store.compatibilityRulesVersion = incoming.compatibilityRulesVersion;
     }
+    if (incoming.appSettings) {
+      store.appSettings = sanitizeAppSettings(incoming.appSettings);
+      store.adminAuth.whatsapp = store.appSettings.officialPhone;
+      store.adminAuth.address = store.appSettings.address;
+    }
     if (Array.isArray(incoming.subscriptions)) store.subscriptions = incoming.subscriptions;
+    if (Array.isArray(incoming.notifications)) store.notifications = incoming.notifications;
+    if (incoming.passwordCounters && typeof incoming.passwordCounters === 'object') {
+      store.passwordCounters = incoming.passwordCounters;
+    }
     if (Array.isArray(incoming.privacyRequests)) store.privacyRequests = incoming.privacyRequests;
     if (Array.isArray(incoming.articles)) store.articles = incoming.articles;
     if (typeof incoming.nextAnalysisSeq === 'number') {

@@ -4,6 +4,7 @@ import type {
   AbjadVersion,
   AdminCredentialState,
   AnalysisRecord,
+  AppSettings,
   AuditLogEntry,
   ElementCorrespondence,
   KnowledgeArticle,
@@ -13,11 +14,33 @@ import type {
   UserRole,
 } from './types.ts';
 
+export const DEFAULT_APP_SETTINGS: AppSettings = {
+  officialPhone: '+221 76 464 64 97',
+  whatsappPhone: '+221 77 028 23 52',
+  waveEnabled: true,
+  address: 'Casamance',
+  serviceZones: [
+    'Dakar',
+    'Thiès',
+    'Touba',
+    'Diourbel',
+    'Mbour',
+    'Tivaouane',
+    'Linguère',
+    'Saint-Louis',
+    'Kaolack',
+    'Ziguinchor',
+  ],
+  renewalFeeFcfa: 500,
+  trialDurationHours: 24,
+  renewalDurationHours: 168,
+};
+
 export const ADMIN_PROFILE_DEFAULTS: AdminCredentialState = {
   email: 'fallfatima001@gmail.com',
   name: 'Seydina Fall',
   whatsapp: '+221 77 028 23 52',
-  address: 'Casamance, Bindjona',
+  address: 'Casamance',
   passwordHash: null, // Must be claimed via first-run form or overridden by ADMIN_PASSCODE env var
   updatedAt: null,
 };
@@ -377,13 +400,19 @@ export const INITIAL_AUDIT_LOGS: AuditLogEntry[] = [
 
 export function createInitialStore(): StoreSnapshot {
   return {
-    schemaVersion: '2.0.0',
+    schemaVersion: '2.4.0',
     exportedAt: new Date().toISOString(),
     abjadVersions: INITIAL_ABJAD_VERSIONS,
     elements: INITIAL_ELEMENTS,
     compatibilityRules: INITIAL_COMPATIBILITY_RULES,
     compatibilityRulesVersion: 'compat-v1',
+    appSettings: {
+      ...DEFAULT_APP_SETTINGS,
+      serviceZones: [...DEFAULT_APP_SETTINGS.serviceZones],
+    },
     subscriptions: [],
+    notifications: [],
+    passwordCounters: {},
     privacyRequests: [],
     adminAuth: { ...ADMIN_PROFILE_DEFAULTS },
     analyses: INITIAL_ANALYSES,

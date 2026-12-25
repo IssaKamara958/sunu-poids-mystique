@@ -6,13 +6,13 @@
 
 **Connais ton poids, connais ta force.**
 
-Plateforme web et PWA dédiée à la méthode traditionnelle **Abjad maghrébine** enseignée par **Seydina Fall** *(Bindjona, Casamance, Sénégal)* : souscriptions personnelles et de couple, calcul vérifiable côté serveur, correspondances des quatre éléments, grille de compatibilité symétrique, suivi confidentiel par code secret et administration privée.
+Plateforme web et PWA dédiée à la méthode traditionnelle **Abjad maghrébine** enseignée par **Seydina Fall** *(Casamance, Sénégal — interventions directes à Dakar, Thiès, Touba, Diourbel, Mbour, Tivaouane, Linguère, Saint-Louis, Kaolack, Ziguinchor)* : souscriptions personnelles et de couple avec résultat immédiat (accès gratuit 24h, renouvellement Wave 500 FCFA au `+221 76 464 64 97`), correspondances des quatre éléments, grille de compatibilité symétrique, suivi confidentiel par code secret et administration privée entièrement éditable.
 
 ![React](https://img.shields.io/badge/React-19-073521?style=flat-square&logo=react&logoColor=F8F5EE)
 ![TypeScript](https://img.shields.io/badge/TypeScript-7-073521?style=flat-square&logo=typescript&logoColor=F8F5EE)
 ![Vite](https://img.shields.io/badge/Vite-8-073521?style=flat-square&logo=vite&logoColor=C9A23F)
 ![PWA](https://img.shields.io/badge/PWA-Installable-C9A23F?style=flat-square&labelColor=073521)
-![API](https://img.shields.io/badge/API-Express_v2.0.0-073521?style=flat-square)
+![API](https://img.shields.io/badge/API-Express_v2.1.0-073521?style=flat-square)
 ![Tests](https://img.shields.io/badge/Tests-Abjad_%26_Compatibilit%C3%A9-166534?style=flat-square)
 
 </div>
@@ -243,6 +243,6 @@ Branches : `main` (production stable), `develop` (intégration), `feature/*`, `f
 ---
 
 <p align="center">
-  <em>Méthode traditionnelle enseignée par Seydina Fall — Bindjona, Casamance, Sénégal.</em><br />
+  <em>Méthode traditionnelle enseignée par Seydina Fall — Casamance, Sénégal (+221 76 464 64 97).</em><br />
   <sub>Avertissement : les résultats et correspondances relèvent de la tradition culturelle et spirituelle et ne constituent ni des vérités scientifiques ni des obligations religieuses universelles.</sub>
 </p>

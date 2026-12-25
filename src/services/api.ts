@@ -3,6 +3,8 @@ import type {
   AbjadVersion,
   AdminDashboardStats,
   AnalysisRecord,
+  AppNotification,
+  AppSettings,
   AuditLogEntry,
   CompatibilityRule,
   DashboardMetrics,
@@ -12,6 +14,7 @@ import type {
   KnowledgeArticle,
   PrivacyRequest,
   PrivacyRequestType,
+  PublicAppInfo,
   PublicDossier,
   QualityTestCase,
   RoleDefinition,
@@ -38,16 +41,43 @@ function makeHeaders(session: ActiveSession): HeadersInit {
   return headers;
 }
 
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+  existingDossierId?: string;
+  renewalInfo?: PublicAppInfo;
+  constructor(
+    message: string,
+    status: number,
+    extra?: { code?: string; existingDossierId?: string; renewalInfo?: PublicAppInfo }
+  ) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = extra?.code;
+    this.existingDossierId = extra?.existingDossierId;
+    this.renewalInfo = extra?.renewalInfo;
+  }
+}
+
 async function handleResponse<T>(res: Response): Promise<T> {
   if (!res.ok) {
     let message = `Erreur serveur (${res.status})`;
+    let extra: { code?: string; existingDossierId?: string; renewalInfo?: PublicAppInfo } | undefined;
     try {
       const data = await res.json();
       if (data?.error) message = data.error;
+      if (data?.code || data?.renewalInfo || data?.existingDossierId) {
+        extra = {
+          code: data.code,
+          existingDossierId: data.existingDossierId,
+          renewalInfo: data.renewalInfo,
+        };
+      }
     } catch {
       // keep default message
     }
-    throw new Error(message);
+    throw new ApiError(message, res.status, extra);
   }
   return res.json() as Promise<T>;
 }
@@ -135,6 +165,25 @@ export const api = {
     return handleResponse<{ updated: boolean }>(res);
   },
 
+  // --- Public App Info (official Wave phone, address, service zones, 24h & fee) ---
+  async getPublicInfo() {
+    const res = await fetch('/api/v1/public/info');
+    return handleResponse<PublicAppInfo>(res);
+  },
+
+  async previewTranscription(firstName: string, lastName: string) {
+    const res = await fetch('/api/v1/public/preview-transcription', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ firstName, lastName }),
+    });
+    return handleResponse<{
+      proposedArabic: string;
+      source: 'dictionnaire' | 'phonetique' | 'manuelle';
+      passwordPreview: string;
+    }>(res);
+  },
+
   // --- Public Subscriptions & Confidential Lookup ---
   async submitSubscription(payload: {
     type: SubscriptionType;
@@ -150,11 +199,14 @@ export const api = {
     return handleResponse<{
       dossierId: string;
       accessCode: string;
-      type: SubscriptionType;
-      status: DossierStatus;
-      proposedArabic1: string;
-      proposedArabic2: string | null;
-      createdAt: string;
+      passwordSuffix: string | null;
+      dossier: PublicDossier;
+      accessActive: boolean;
+      accessExpired: boolean;
+      accessRemainingSeconds: number;
+      renewalInfo: PublicAppInfo;
+      notifications: AppNotification[];
+      unreadCount: number;
       message: string;
     }>(res);
   },
@@ -165,7 +217,71 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ dossierId, accessCode }),
     });
-    return handleResponse<{ dossier: PublicDossier }>(res);
+    return handleResponse<{
+      dossier: PublicDossier;
+      accessActive: boolean;
+      accessExpired: boolean;
+      accessRemainingSeconds: number;
+      renewalInfo: PublicAppInfo;
+      notifications: AppNotification[];
+      unreadCount: number;
+    }>(res);
+  },
+
+  async getUserNotifications(dossierId: string, accessCode: string) {
+    const res = await fetch('/api/v1/subscriptions/notifications', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dossierId, accessCode }),
+    });
+    return handleResponse<{ notifications: AppNotification[]; unreadCount: number }>(res);
+  },
+
+  async markUserNotificationsRead(dossierId: string, accessCode: string, id?: string) {
+    const res = await fetch('/api/v1/subscriptions/notifications/read', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dossierId, accessCode, id }),
+    });
+    return handleResponse<{ notifications: AppNotification[]; unreadCount: number }>(res);
+  },
+
+  async notifyReportPrinted(dossierId: string, accessCode: string) {
+    const res = await fetch('/api/v1/subscriptions/notify-print', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dossierId, accessCode }),
+    });
+    return handleResponse<{
+      notified: boolean;
+      notifications: AppNotification[];
+      unreadCount: number;
+    }>(res);
+  },
+
+  async requestRenewal(payload: {
+    dossierId: string;
+    accessCode: string;
+    reference: string;
+    senderPhone: string;
+    oneClickReuse?: boolean;
+  }) {
+    const res = await fetch('/api/v1/subscriptions/request-renewal', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<{
+      dossier: PublicDossier;
+      accessActive: boolean;
+      accessExpired: boolean;
+      accessRemainingSeconds: number;
+      renewalInfo: PublicAppInfo;
+      notifications: AppNotification[];
+      unreadCount: number;
+      waProofUrl: string;
+      message: string;
+    }>(res);
   },
 
   async submitPrivacyRequest(payload: {
@@ -203,6 +319,35 @@ export const api = {
       headers: { Authorization: `Bearer ${token}` },
     });
     return handleResponse<{ dossiers: PublicDossier[] }>(res);
+  },
+
+  async exportDossiersCsv(token: string): Promise<Blob> {
+    const res = await fetch('/api/v1/admin/dossiers/export-csv', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) {
+      throw new Error(`Impossible d’exporter le CSV (${res.status}).`);
+    }
+    return res.blob();
+  },
+
+  async getAdminNotifications(token: string) {
+    const res = await fetch('/api/v1/admin/notifications', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return handleResponse<{ notifications: AppNotification[]; unreadCount: number }>(res);
+  },
+
+  async markAdminNotificationsRead(token: string, id?: string) {
+    const res = await fetch('/api/v1/admin/notifications/read', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ id }),
+    });
+    return handleResponse<{ notifications: AppNotification[]; unreadCount: number }>(res);
   },
 
   async updateDossierTranscription(
@@ -266,9 +411,59 @@ export const api = {
     return handleResponse<{
       message: string;
       phone: string;
+      officialPhone?: string;
       waUrl: string;
       mailtoUrl: string;
       note: string;
+    }>(res);
+  },
+
+  async approveDossierRenewal(
+    token: string,
+    id: string,
+    payload: { hours?: number; note?: string; fromValidationTime?: boolean } = {}
+  ) {
+    const res = await fetch(`/api/v1/admin/dossiers/${encodeURIComponent(id)}/approve-renewal`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<{
+      dossier: PublicDossier;
+      extendedHours: number;
+      validatedAt: string;
+      accessExpiresAt: string;
+    }>(res);
+  },
+
+  async getAdminSettings(token: string) {
+    const res = await fetch('/api/v1/admin/settings', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return handleResponse<{
+      admin: { name: string; email: string; whatsapp: string; address: string };
+      settings: AppSettings;
+    }>(res);
+  },
+
+  async updateAdminSettings(
+    token: string,
+    payload: Partial<AppSettings> & { name?: string; email?: string }
+  ) {
+    const res = await fetch('/api/v1/admin/settings', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<{
+      admin: { name: string; email: string; whatsapp: string; address: string };
+      settings: AppSettings;
     }>(res);
   },
 
